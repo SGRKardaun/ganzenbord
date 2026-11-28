@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ganzenbord</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏰</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/stijl.css">
+  <style>
+    .start-pagina { max-width: 760px; margin: 0 auto; padding: 8vh 20px; text-align: center; }
+    .start-pagina h1 { font-size: clamp(40px, 8vw, 72px); margin: 0; background: linear-gradient(90deg, var(--goud), #fff, var(--roze)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .keuzes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-top: 36px; }
+    .keuze { display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none; color: inherit; transition: transform .15s; }
+    .keuze:hover { transform: translateY(-4px); }
+    .keuze .groot-emoji { font-size: 80px; }
+    .keuze h2 { margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="sterren"></div>
+  <main id="app" class="start-pagina">
+    <div class="groot-emoji">🏰</div>
+    <h1>Ganzenbord</h1>
+    <p class="klein">Het grote scherm is het bord, je telefoon is je toverstaf.</p>
+    <div class="keuzes">
+      <a class="kaart keuze" href="bord.html">
+        <div class="groot-emoji">📺</div>
+        <h2>Dit is het bord</h2>
+        <p class="klein">Open dit op de tv, tablet of laptop.</p>
+      </a>
+      <a class="kaart keuze" href="speel.html">
+        <div class="groot-emoji">📱</div>
+        <h2>Mijn profiel</h2>
+        <p class="klein">Meespelen? Scan de QR-code op het bord.</p>
+      </a>
+    </div>
+  </main>
+</body>
+</html>

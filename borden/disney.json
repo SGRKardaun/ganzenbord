@@ -1,0 +1,102 @@
+{
+  "id": "disney",
+  "naam": "Disney Toverbord",
+  "ondertitel": "Wie bereikt als eerste het kasteel?",
+  "eind": 63,
+  "start": {
+    "naam": "Start",
+    "emoji": "✨"
+  },
+  "sjablonen": {
+    "gans": {
+      "naam": "Dumbo",
+      "emoji": "🐘",
+      "tekst": "Dumbo laat je vliegen! Nog eens {worp} vakjes."
+    },
+    "nogmaals": {
+      "naam": "De Geest",
+      "emoji": "🧞",
+      "tekst": "De Geest geeft je een extra wens: gooi nog een keer!"
+    },
+    "vooruit": {
+      "naam": "Bliksem McQueen",
+      "emoji": "🏎️",
+      "tekst": "Ka-chow! Bliksem McQueen racet je {n} vakjes vooruit."
+    },
+    "terug": {
+      "naam": "Tik-Tak de krokodil",
+      "emoji": "🐊",
+      "tekst": "Tik-tak… de krokodil jaagt je {n} vakjes terug!"
+    },
+    "ruil": {
+      "naam": "Stitch",
+      "emoji": "👽",
+      "tekst": "Stitch zorgt voor chaos! Je ruilt van plek met {ander}."
+    },
+    "kaart": {
+      "naam": "Toverkaart",
+      "emoji": "🧚",
+      "tekst": "Tinkelbel heeft een toverkaart voor je…"
+    }
+  },
+  "vakken": [
+    { "vak": 3, "type": "kaart" },
+    { "vak": 5, "type": "gans" },
+    { "vak": 6, "type": "spring", "naar": 12, "naam": "Vliegend tapijt", "emoji": "🪄", "tekst": "Aladdins vliegende tapijt neemt je mee naar vakje 12!" },
+    { "vak": 7, "type": "kaart" },
+    { "vak": 9, "type": "gans" },
+    { "vak": 10, "type": "nogmaals" },
+    { "vak": 13, "type": "vooruit", "n": 3 },
+    { "vak": 14, "type": "gans" },
+    { "vak": 16, "type": "kaart" },
+    { "vak": 18, "type": "gans" },
+    { "vak": 19, "type": "herberg", "beurten": 1, "naam": "Theekransje", "emoji": "🫖", "tekst": "Thee drinken met de Hoedenmaker… je slaat een beurt over." },
+    { "vak": 22, "type": "kaart" },
+    { "vak": 23, "type": "gans" },
+    { "vak": 24, "type": "terug", "n": 3 },
+    { "vak": 27, "type": "gans" },
+    { "vak": 29, "type": "ruil" },
+    { "vak": 31, "type": "vast", "beurten": 2, "naam": "Rapunzels toren", "emoji": "🏰", "tekst": "Je zit opgesloten in Rapunzels toren! Wacht op redding (max. 2 beurten)." },
+    { "vak": 32, "type": "gans" },
+    { "vak": 33, "type": "nogmaals" },
+    { "vak": 35, "type": "kaart" },
+    { "vak": 36, "type": "gans" },
+    { "vak": 37, "type": "vooruit", "n": 3 },
+    { "vak": 40, "type": "kaart" },
+    { "vak": 41, "type": "gans" },
+    { "vak": 42, "type": "spring", "naar": 39, "naam": "Doolhof", "emoji": "♥️", "tekst": "Verdwaald in het doolhof van de Hartenkoningin! Terug naar vakje 39." },
+    { "vak": 44, "type": "ruil" },
+    { "vak": 45, "type": "gans" },
+    { "vak": 47, "type": "kaart" },
+    { "vak": 49, "type": "terug", "n": 3 },
+    { "vak": 50, "type": "gans" },
+    { "vak": 52, "type": "vast", "beurten": 2, "naam": "Ursula's grot", "emoji": "🐙", "tekst": "Ursula houdt je vast in haar grot! Wacht op redding (max. 2 beurten)." },
+    { "vak": 53, "type": "kaart" },
+    { "vak": 54, "type": "gans" },
+    { "vak": 57, "type": "kaart" },
+    { "vak": 58, "type": "spring", "naar": 0, "dood": true, "naam": "Giftige appel", "emoji": "🍎", "tekst": "Oei, een hap van de giftige appel… terug naar het begin!" },
+    { "vak": 59, "type": "gans" },
+    {
+      "vak": 63,
+      "type": "finish",
+      "naam": "Het kasteel",
+      "emoji": "🏰",
+      "tekst": "{naam} bereikt het kasteel en wint!"
+    }
+  ],
+  "eersteWorp": [
+    { "ogen": [ 6, 3 ], "naar": 26, "tekst": "Toverworp 6 + 3! Je vliegt meteen naar vakje 26." },
+    { "ogen": [ 5, 4 ], "naar": 53, "tekst": "Toverworp 5 + 4! Je vliegt meteen naar vakje 53." }
+  ],
+  "kaarten": [
+    { "soort": "stappen", "n": 2, "emoji": "🧚", "tekst": "Tinkelbel strooit feeënstof: 2 vakjes vooruit!" },
+    { "soort": "stappen", "n": -2, "emoji": "⛄", "tekst": "Olaf glijdt uit over het ijs… 2 vakjes terug." },
+    { "soort": "nogmaals", "emoji": "🐉", "tekst": "Mushu blaast vuur onder je voeten: gooi nog een keer!" },
+    { "soort": "overslaan", "emoji": "🕛", "tekst": "Het is middernacht! Assepoester moet naar huis: 1 beurt overslaan." },
+    { "soort": "anderenTerug", "n": 1, "emoji": "🦁", "tekst": "Simba brult zo hard dat alle anderen 1 vakje terug schrikken!" },
+    { "soort": "stappen", "n": 3, "emoji": "🐠", "tekst": "Nemo en Dory nemen je mee op de stroming: 3 vakjes vooruit!" },
+    { "soort": "stappen", "n": -4, "emoji": "🐍", "tekst": "Kaa de slang hypnotiseert je… 4 vakjes terug!" },
+    { "soort": "overslaan", "emoji": "😴", "tekst": "Doornroosje valt in slaap en jij ook: 1 beurt overslaan." },
+    { "soort": "niets", "emoji": "🐻", "tekst": "Baloe zingt: ‘Het allernodigste is rust.’ Er gebeurt niks." }
+  ]
+}

@@ -1,0 +1,79 @@
+body.telefoon { min-height: 100dvh; padding-bottom: calc(74px + env(safe-area-inset-bottom)); user-select: none; }
+
+.pagina {
+  max-width: 480px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 16px 20px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.titel { text-align: center; font-size: 2rem; margin: 10px 0 4px; }
+.midden-tekst { text-align: center; }
+
+.kopje { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.kopje .bordnaam { margin-left: auto; color: var(--goud); font-size: .85rem; }
+
+.midden-kaart { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; }
+.midden-kaart h1 { font-size: 1.7rem; margin: 6px 0 0; }
+
+.profiel-knop.nieuw .avatar.plus { background: rgba(255, 255, 255, .1); border: 2px dashed var(--rand); box-shadow: none; }
+.foto-voorbeeld { display: grid; place-items: center; gap: 10px; padding: 6px 0; }
+
+.mini-spelers { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.mini-spelers > div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: .85rem; }
+
+/* de grote toverstaf-knop */
+.toverstaf {
+  font: inherit; color: #3a2300; border: 0; cursor: pointer;
+  aspect-ratio: 1; width: 100%; max-width: 360px; margin: 6px auto; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: radial-gradient(circle at 35% 30%, #fff7c9, var(--goud) 45%, #f39c2b);
+  box-shadow: 0 0 0 10px rgba(255, 209, 102, .2), 0 0 60px 10px rgba(255, 209, 102, .5), inset 0 -10px 0 rgba(0, 0, 0, .12);
+  animation: gloei 1.6s ease-in-out infinite;
+}
+.toverstaf .staf { font-size: 96px; line-height: 1; animation: zwaai 1.2s ease-in-out infinite; }
+.toverstaf strong { font-size: 2.2rem; }
+.toverstaf span:last-child { font-size: 1.05rem; font-weight: 500; }
+.toverstaf:active { transform: scale(.97); }
+.toverstaf.verzonden { animation: none; filter: saturate(.6) brightness(.9); }
+.toverstaf.verzonden .staf { animation: draai .6s linear infinite; }
+@keyframes gloei { 50% { box-shadow: 0 0 0 18px rgba(255, 209, 102, .12), 0 0 90px 20px rgba(255, 209, 102, .6), inset 0 -10px 0 rgba(0, 0, 0, .12); } }
+@keyframes zwaai { 50% { transform: rotate(-18deg) translateY(-4px); } }
+@keyframes draai { to { transform: rotate(360deg); } }
+
+.wachten { border-color: var(--kleur); }
+.wachten h2 { font-size: 1.4rem; margin: 4px 0 0; }
+.dobbels.klein { display: flex; gap: 10px; }
+.dobbels.klein .dobbel { width: 52px; height: 52px; padding: 7px; border-radius: 12px; }
+
+.mijn-vak { display: flex; align-items: center; gap: 14px; padding: 16px; }
+.mijn-vak .vak-nr {
+  width: 64px; height: 64px; border-radius: 16px; flex: none; display: grid; place-items: center;
+  font-size: 1.8rem; font-weight: 700; color: #2a1747; background: linear-gradient(135deg, #fff, #ffe08a);
+}
+.mijn-vak strong { display: block; font-size: 1.1rem; }
+.laatste { text-align: center; color: var(--zacht); }
+
+.laden { font-size: 64px; text-align: center; animation: draai 2s linear infinite; }
+
+/* profiel */
+.profiel-kop { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 10px; }
+.profiel-kop h1 { margin: 0; font-size: 2rem; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.stat {
+  background: var(--kaart); border: 1px solid var(--rand); border-radius: 18px; padding: 12px 6px;
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px;
+}
+.stat-emoji { font-size: 1.5rem; }
+.stat strong { font-size: 1.5rem; color: var(--goud); }
+.stat .klein { font-size: .75rem; line-height: 1.2; }
+
+/* tabbalk */
+.tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  background: rgba(20, 12, 51, .92); border-top: 1px solid var(--rand); backdrop-filter: blur(10px);
+}
+.tabs[hidden] { display: none; }
+.tabs button {
+  flex: 1; font: inherit; font-weight: 600; color: var(--zacht); background: none; border: 0;
+  padding: 12px; border-radius: 14px; cursor: pointer;
+}
+.tabs button.aan { color: var(--goud); background: rgba(255, 209, 102, .12); }
