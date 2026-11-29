@@ -3,9 +3,10 @@
 import { maakBackend } from './backend.js';
 import { MODI, MAX_SPELERS, laadBord, tegelOp, nieuweSpeler, startSpel, speelBeurt,
          gooiDobbelstenen, eindstand, schatDuur } from './regels.js';
-import { $, h, avatar, dobbelsteen, geluid, wacht } from './gedeeld.js';
+import { $, h, avatar, dobbelsteen, geluid, wacht, REACTIES } from './gedeeld.js';
 import { tekenBord } from './bordtekening.js';
 import { maakEffecten } from './effecten.js';
+import { verdiendeBadges, badgeVan, BADGES } from './badges.js';
 
 const app = $('#app');
 
@@ -104,12 +105,37 @@ async function verbind() {
   kanaal.op('gooi', ({ id }) => {
     if (staat.fase === 'spel' && !bezig && staat.spelers[staat.beurt]?.id === id) doeBeurt();
   });
+  const laatsteReactie = {};
+  kanaal.op('reactie', ({ id, emoji }) => {
+    if (!REACTIES.includes(emoji) || !staat.spelers.some(s => s.id === id)) return;
+    const nu = Date.now();
+    if (nu - (laatsteReactie[id] ?? 0) < 600) return;
+    laatsteReactie[id] = nu;
+    toonReactie(id, emoji);
+  });
   kanaal.op('start', () => { if (staat.fase === 'lobby' && staat.spelers.length) beginSpel(); });
   kanaal.op('opnieuw', () => { if (staat.fase === 'einde') naarLobby(true); });
   await kanaal.klaar;
   vraagWakeLock();
   render();
   stuurStaat();
+}
+
+function toonReactie(id, emoji) {
+  const speler = staat.spelers.find(s => s.id === id);
+  if (staat.fase !== 'lobby' && fx) {
+    const [x, y] = fx.pos(id);
+    fx.deeltje(emoji, [x + (Math.random() * 3 - 1.5), y - 3], 'reactie', 2600);
+    return;
+  }
+  // In de lobby: laat de reactie boven de speler opstijgen.
+  const doel = [...document.querySelectorAll('.lobby-speler')].find(el => el.dataset.id === id);
+  if (!doel) return;
+  const r = doel.getBoundingClientRect();
+  const el = h('div', { class: 'reactie-los', style: { left: r.left + r.width / 2 + 'px', top: r.top + 20 + 'px' } }, emoji);
+  document.body.append(el);
+  setTimeout(() => el.remove(), 2600);
+  void speler;
 }
 
 function syncNamen() {
@@ -121,7 +147,7 @@ function stuurStaat() {
   if (!kanaal) return;
   const { fase, modus, spelers, beurt, ronde, laatsteWorp, log, winnaar } = staat;
   kanaal.stuur('staat', { fase, modus, beurt, ronde, laatsteWorp, log: log.slice(0, 4), winnaar, bezig, actief: actieveSpeler()?.id,
-    bord: bord.naam, eind: bord.eind,
+    bord: bord.naam, eind: bord.eind, badges: staat.badges ?? null,
     spelers: spelers.map(({ id, naam, kleur, pos, overslaan, vast, stats }) => ({ id, naam, kleur, pos, overslaan, vast, stats })) });
 }
 
@@ -159,7 +185,8 @@ function renderLobby() {
   app.replaceChildren(h('div', { class: 'lobby' },
     h('header', { class: 'lobby-kop' },
       h('div', { class: 'logo' }, '🏰'),
-      h('div', {}, h('h1', {}, bord.naam), h('p', {}, bord.ondertitel))),
+      h('div', {}, h('h1', {}, bord.naam), h('p', {}, bord.ondertitel)),
+      h('button', { class: 'knop zacht eregalerij-knop', onclick: toonEregalerij }, '🏆 Eregalerij')),
 
     h('section', { class: 'kaart qr-kaart' },
       qrSvg(speelUrl()),
@@ -170,7 +197,7 @@ function renderLobby() {
     h('section', { class: 'kaart spelers-kaart' },
       h('h2', {}, `Spelers `, h('span', { class: 'teller' }, `${spelers.length}/${MAX_SPELERS}`)),
       spelers.length
-        ? h('div', { class: 'lobby-spelers' }, spelers.map(s => h('div', { class: 'lobby-speler' },
+        ? h('div', { class: 'lobby-spelers' }, spelers.map(s => h('div', { class: 'lobby-speler', 'data-id': s.id },
             avatar(profielen.get(s.id), s.kleur, 'xl'),
             h('strong', {}, s.naam),
             h('button', { class: 'weg', title: 'Verwijderen', onclick: () => {
@@ -186,6 +213,62 @@ function renderLobby() {
         h('strong', {}, m.naam), h('span', { class: 'duur' }, schatDuur(m.id, Math.max(2, spelers.length))), h('span', { class: 'klein' }, m.uitleg)))),
       h('button', { class: 'knop groot start', disabled: !spelers.length, onclick: beginSpel },
         spelers.length ? 'Start het spel! ✨' : 'Wachten op spelers…'))));
+}
+
+async function toonEregalerij() {
+  await laadProfielen().catch(() => {});
+  const spellen = await backend.spellen(sleutel).catch(() => []);
+  const lijst = [...profielen.values()].filter(p => p.gespeeld > 0);
+  const sluit = () => dlg.remove();
+  const rij = (p, waarde, sub) => h('li', {}, avatar(p, '#b388ff', 's'), h('span', { class: 'naam' }, p.naam),
+    sub && h('span', { class: 'klein' }, sub), h('strong', {}, waarde));
+
+  const ranglijst = [...lijst].sort((a, b) => b.gewonnen - a.gewonnen || (b.gewonnen / b.gespeeld) - (a.gewonnen / a.gespeeld)).slice(0, 8);
+  const record = (titel, emoji, sorteer, waarde, filter = () => true) => {
+    const p = [...lijst].filter(filter).sort(sorteer)[0];
+    return h('div', { class: 'record' }, h('span', { class: 'record-emoji' }, emoji),
+      h('div', {}, h('span', { class: 'klein' }, titel),
+        p ? h('div', { class: 'record-wie' }, avatar(p, '#b388ff', 's'), h('strong', {}, p.naam), h('span', {}, waarde(p))) : h('span', {}, '–')));
+  };
+
+  // Onderlinge scores: wie eindigde hoger in potjes die je samen speelde?
+  const plek = (sp, id) => {
+    const stand = [...sp.spelers].sort((a, b) => (b.id === sp.winnaar) - (a.id === sp.winnaar) || (b.pos ?? 0) - (a.pos ?? 0));
+    return stand.findIndex(x => x.id === id);
+  };
+  const focus = (staat.spelers.length >= 2 ? staat.spelers.map(s => s.id) : ranglijst.map(p => p.id)).slice(0, 6);
+  const paren = [];
+  for (let i = 0; i < focus.length; i++) for (let j = i + 1; j < focus.length; j++) {
+    const [a, b] = [focus[i], focus[j]];
+    let wa = 0, wb = 0;
+    for (const sp of spellen) {
+      if (!sp.spelers?.some(x => x.id === a) || !sp.spelers.some(x => x.id === b)) continue;
+      plek(sp, a) < plek(sp, b) ? wa++ : wb++;
+    }
+    if (wa + wb) paren.push({ a, b, wa, wb });
+  }
+  paren.sort((x, y) => (y.wa + y.wb) - (x.wa + x.wb));
+
+  const dlg = h('div', { class: 'dialoog eregalerij', onclick: e => e.target === dlg && sluit() },
+    h('div', { class: 'kaart' },
+      h('header', { class: 'rij-tussen' }, h('h2', {}, '🏆 Eregalerij'), h('button', { class: 'knop zacht klein', onclick: sluit }, 'Sluiten')),
+      lijst.length === 0 ? h('p', {}, 'Nog geen potjes gespeeld. Speel er eentje en kom terug!') : h('div', { class: 'eregalerij-raster' },
+        h('section', {}, h('h3', {}, 'Meeste overwinningen'),
+          h('ol', { class: 'ranglijst' }, ranglijst.map(p => rij(p, `${p.gewonnen} 🏆`, `${p.gespeeld} gespeeld · ${Math.round(p.gewonnen / p.gespeeld * 100)}%`)))),
+        h('section', {}, h('h3', {}, 'Records'),
+          h('div', { class: 'records' },
+            record('Snelste overwinning', '⚡', (a, b) => (a.snelste_winst ?? 999) - (b.snelste_winst ?? 999), p => `${p.snelste_winst} worpen`, p => p.snelste_winst != null),
+            record('Meeste keer zes', '🎯', (a, b) => b.max_worpen - a.max_worpen, p => `${p.max_worpen}×`, p => p.max_worpen > 0),
+            record('Grootste Dumbo-vlieger', '🐘', (a, b) => b.ganzen - a.ganzen, p => `${p.ganzen}×`, p => p.ganzen > 0),
+            record('Meeste badges', '🎖️', (a, b) => Object.keys(b.badges ?? {}).length - Object.keys(a.badges ?? {}).length, p => `${Object.keys(p.badges ?? {}).length} van ${BADGES.length}`, p => Object.keys(p.badges ?? {}).length > 0),
+            record('Grootste pechvogel', '🍎', (a, b) => b.keer_dood - a.keer_dood, p => `${p.keer_dood}× giftige appel`, p => p.keer_dood > 0))),
+        h('section', {}, h('h3', {}, 'Onderling'),
+          paren.length ? h('ul', { class: 'onderling' }, paren.slice(0, 8).map(({ a, b, wa, wb }) => h('li', {},
+            avatar(profielen.get(a), '#ff5d8f', 's'), h('span', {}, profielen.get(a)?.naam),
+            h('strong', { class: 'score' }, `${wa} – ${wb}`),
+            h('span', {}, profielen.get(b)?.naam), avatar(profielen.get(b), '#4cc9f0', 's'))))
+          : h('p', { class: 'klein' }, 'Speel samen een paar potjes, dan verschijnen hier de onderlinge scores.')))));
+  document.body.append(dlg);
 }
 
 function kiesGast() {
@@ -220,6 +303,7 @@ function beginSpel() {
   geluid.ontgrendel();
   startSpel(staat);
   delete staat.opgeslagen;
+  delete staat.badges;
   staat.log = [`Het spel begint! ${staat.spelers[0].naam} mag beginnen.`];
   staat.spelers.forEach(s => (weergave[s.id] = 0));
   bewaar(); render(); stuurStaat();
@@ -338,7 +422,9 @@ function renderEinde() {
         h('span', { class: 'plek' }, medaille[i] ?? `${i + 1}.`),
         avatar(profielen.get(s.id), s.kleur, 's'),
         h('span', { class: 'naam' }, s.naam),
-        h('span', { class: 'klein' }, `vak ${s.pos} · ${s.stats.ganzen}× Dumbo · ${s.stats.maxWorpen}× zes`)))),
+        h('span', { class: 'klein' }, `vak ${s.pos} · ${s.stats.ganzen}× Dumbo · ${s.stats.maxWorpen}× zes`),
+        (staat.badges?.[s.id]?.nieuw ?? []).length > 0 && h('div', { class: 'nieuwe-badges' },
+          staat.badges[s.id].nieuw.map(id => { const b = badgeVan(id); return b && h('span', { class: 'badge-chip', title: b.uitleg }, `${b.emoji} ${b.naam}`); }))))),
       h('p', { class: 'klein opslag' }, staat.opgeslagen ? '✔ Statistieken opgeslagen' : 'Statistieken opslaan…'),
       h('div', { class: 'rij' },
         h('button', { class: 'knop groot', onclick: () => naarLobby(true) }, 'Nog een potje!'),
@@ -401,10 +487,12 @@ async function speelAf(lijst) {
         stijl = null;
         break;
       case 'ruil':
+        kanaal?.stuur('gebeurtenis', { speler: e.b, emoji: '👽', tekst: `Stitch ruilt jou met ${naamVan(e.a)}!`, slecht: true });
         await fx.ruil(e.a, e.b, () => { weergave[e.a] = e.posA; weergave[e.b] = e.posB; plaatsPionnen(); });
         stijl = null;
         break;
       case 'effect':
+        kanaal?.stuur('gebeurtenis', { speler: e.speler, emoji: e.emoji, tekst: e.tekst, slecht: e.slecht });
         logRegel(e.tekst);
         lichtOp(weergave[e.speler]);
         toonBanner(e.emoji, e.naam, e.tekst, 2800, '', e.afbeelding);
@@ -414,6 +502,7 @@ async function speelAf(lijst) {
         await wacht(['herberg', 'vast', 'nogmaals'].includes(e.type) ? 1700 : 350);
         break;
       case 'kaart':
+        kanaal?.stuur('gebeurtenis', { speler: e.speler, emoji: e.emoji, tekst: e.tekst });
         logRegel(e.tekst);
         geluid.toverij();
         toonBanner(e.emoji, 'Toverkaart', e.tekst, 3000, 'kaart-banner', e.afbeelding);
@@ -475,9 +564,16 @@ async function toonBanner(emoji, titel, tekst, duur, extraKlasse = '', afbeeldin
 
 async function slaResultaatOp() {
   if (staat.opgeslagen) return;
+  if (!staat.badges) {
+    staat.badges = {};
+    for (const s of staat.spelers) staat.badges[s.id] = verdiendeBadges(s, s.id === staat.winnaar, profielen.get(s.id), staat.modus);
+    bewaar();
+    stuurStaat();
+    if (staat.fase === 'einde') renderEinde();
+  }
   const spel = {
     id: staat.spelId, bord: bord.id, modus: staat.modus, gestart: staat.gestart, winnaar: staat.winnaar,
-    spelers: staat.spelers.map(({ id, naam, pos, stats }) => ({ id, naam, pos, stats })),
+    spelers: staat.spelers.map(({ id, naam, pos, stats }) => ({ id, naam, pos, stats, badges: staat.badges[id]?.verdiend ?? [] })),
   };
   for (let poging = 0; poging < 5; poging++) {
     try {

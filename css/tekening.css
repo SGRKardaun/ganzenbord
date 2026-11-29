@@ -1,0 +1,17 @@
+/* Het getekende speelbord (SVG): gedeeld door tv en telefoon. */
+.bord-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; font-family: 'Fredoka', system-ui, sans-serif; }
+.tegel-nr { font-size: 40px; font-weight: 700; fill: #3b2a7a; text-anchor: middle; opacity: .75; }
+.tegel-emoji { font-size: 50px; text-anchor: middle; }
+.tegel-badge { fill: rgba(20, 10, 60, .78); stroke: rgba(255, 255, 255, .7); stroke-width: 1.5; }
+.tegel-badge-nr { font-size: 19px; font-weight: 700; fill: #fff; text-anchor: middle; }
+.start-tekst { font-size: 30px; font-weight: 700; fill: #3a2300; text-anchor: middle; letter-spacing: 3px; }
+.start-tekst.klein { font-size: 24px; letter-spacing: 1px; }
+.sterren-svg circle { animation: twinkel 4s ease-in-out infinite alternate; }
+.vuurwerk { animation: knal 3.6s ease-out infinite; opacity: 0; }
+@keyframes knal { 0% { transform: scale(.2); opacity: 0 } 8% { opacity: 1 } 40% { transform: scale(1.25); opacity: 0 } 100% { opacity: 0 } }
+.kasteel .raam { animation: flakker 3s ease-in-out infinite alternate; }
+@keyframes flakker { 50% { opacity: .6 } }
+.tegel { transition: transform .3s; transform-box: fill-box; transform-origin: center; }
+.tegel.licht-op { animation: oplichten .9s ease-out; }
+@keyframes oplichten { 30% { transform: scale(1.12); filter: brightness(1.25) } }
+

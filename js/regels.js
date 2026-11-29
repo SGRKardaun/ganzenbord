@@ -37,7 +37,7 @@ export function tegelOp(bord, vak, modus) {
 }
 
 export function legeStats() {
-  return { worpen: 0, maxWorpen: 0, stappen: 0, ganzen: 0, dood: 0, vast: 0, herberg: 0, geruild: 0, nogmaals: 0, kaarten: 0 };
+  return { worpen: 0, maxWorpen: 0, stappen: 0, ganzen: 0, dood: 0, vast: 0, herberg: 0, geruild: 0, nogmaals: 0, kaarten: 0, achteruit: 0, gered: 0 };
 }
 
 export function nieuweSpeler(profiel, index) {
@@ -127,6 +127,7 @@ export function speelBeurt(staat, bord, ogen) {
       }
       case 'spring': {
         if (tegel.dood) speler.stats.dood++;
+        if (tegel.naar < pos) speler.stats.achteruit++;
         zegt(tegel);
         speler.pos = tegel.naar;
         ev.push({ t: 'spring', speler: speler.id, naar: tegel.naar });
@@ -135,6 +136,7 @@ export function speelBeurt(staat, bord, ogen) {
       case 'vooruit':
       case 'terug': {
         const n = tegel.type === 'terug' ? -tegel.n : tegel.n;
+        if (n < 0) speler.stats.achteruit++;
         zegt(tegel);
         const r = loop(pos, n);
         return landOp(r.pos, Math.sign(n), diepte + 1);
@@ -148,6 +150,7 @@ export function speelBeurt(staat, bord, ogen) {
         for (const ander of staat.spelers) {
           if (ander !== speler && ander.pos === pos && ander.vast > 0) {
             ander.vast = 0;
+            speler.stats.gered++;
             ev.push({ t: 'effect', speler: ander.id, emoji: '🦸', naam: 'Gered!',
                       tekst: `${speler.naam} redt ${ander.naam}!` });
           }
@@ -176,6 +179,7 @@ export function speelBeurt(staat, bord, ogen) {
         zegt(tegel);
         const kaart = bord.kaarten[Math.floor(Math.random() * bord.kaarten.length)];
         ev.push({ t: 'kaart', speler: speler.id, emoji: kaart.emoji, tekst: kaart.tekst, afbeelding: kaart.afbeelding });
+        if (kaart.soort === 'stappen' && kaart.n < 0) speler.stats.achteruit++;
         if (kaart.soort === 'stappen') {
           const r = loop(pos, kaart.n);
           return landOp(r.pos, Math.sign(kaart.n), diepte + 1);

@@ -25,6 +25,7 @@ async function supabaseBackend() {
     bewaarProfiel: (sleutel, p) => rpc('gz_bewaar_profiel', {
       p_sleutel: sleutel, p_id: p.id ?? null, p_naam: p.naam, p_foto: p.foto ?? null }),
     spelKlaar: (sleutel, spel) => rpc('gz_spel_klaar', { p_sleutel: sleutel, p_spel: spel }),
+    spellen: (sleutel, aantal = 300) => rpc('gz_spellen', { p_sleutel: sleutel, p_aantal: aantal }).catch(() => []),
     kanaal(kamer) {
       const ch = sb.channel('gz-' + kamer, { config: { broadcast: { self: false } } });
       const luisteraars = {};
@@ -95,6 +96,10 @@ function lokaleBackend() {
       const gedaan = lees('spellen', []);
       if (gedaan.includes(spel.id)) return false;
       gedaan.push(spel.id); schrijf('spellen', gedaan);
+      const historie = lees('historie', []);
+      historie.unshift({ id: spel.id, modus: spel.modus, geeindigd: new Date().toISOString(), winnaar: spel.winnaar,
+        spelers: spel.spelers.map(s => ({ id: s.id, pos: s.pos })) });
+      schrijf('historie', historie.slice(0, 300));
       const lijst = lees('profielen', []);
       for (const s of spel.spelers) {
         const p = lijst.find(x => x.id === s.id);
@@ -105,10 +110,13 @@ function lokaleBackend() {
         p.ganzen += st.ganzen; p.keer_dood += st.dood; p.keer_vast += st.vast;
         p.keer_herberg += st.herberg; p.keer_geruild += st.geruild; p.keer_nogmaals += st.nogmaals;
         if (won && (p.snelste_winst == null || st.worpen < p.snelste_winst)) p.snelste_winst = st.worpen;
+        p.badges ??= {};
+        for (const b of s.badges ?? []) p.badges[b] = { aantal: (p.badges[b]?.aantal ?? 0) + 1, eerst: p.badges[b]?.eerst ?? new Date().toISOString() };
       }
       schrijf('profielen', lijst);
       return true;
     },
+    async spellen(sleutel) { await eis(sleutel); return lees('historie', []); },
     kanaal(kamer) {
       const bc = new BroadcastChannel('gz-' + kamer);
       const luisteraars = {};

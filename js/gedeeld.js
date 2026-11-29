@@ -82,6 +82,8 @@ function glij(van, naar, duur, type = 'sine', vol = 0.1, wacht = 0) {
   o.start(t); o.stop(t + duur + 0.02);
 }
 
+export const REACTIES = ['😂', '😱', '👏', '❤️', '🔥', '😭', '🎉', '🤞'];
+
 export const wacht = ms => new Promise(r => setTimeout(r, ms));
 
 /** Leest #k=...&r=... uit de URL. */

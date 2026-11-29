@@ -77,3 +77,55 @@ body.telefoon { min-height: 100dvh; padding-bottom: calc(74px + env(safe-area-in
   padding: 12px; border-radius: 14px; cursor: pointer;
 }
 .tabs button.aan { color: var(--goud); background: rgba(255, 209, 102, .12); }
+
+/* ---------------- fase 3 ---------------- */
+.reacties { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.reactie-knop {
+  font-size: 26px; line-height: 1; padding: 10px 0; border-radius: 14px; cursor: pointer;
+  background: rgba(255, 255, 255, .08); border: 1px solid var(--rand);
+}
+.reactie-knop:active { transform: scale(.9); }
+.reactie-knop.pop { animation: reactiePop .4s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes reactiePop { 40% { transform: scale(1.45) rotate(-8deg); background: rgba(255, 209, 102, .35); } }
+
+.toast {
+  position: fixed; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top)); z-index: 70;
+  display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 20px;
+  background: linear-gradient(160deg, #3b1f8f, #1d1150); border: 2px solid var(--goud);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .5); font-weight: 600; font-size: 1.05rem;
+  animation: toastIn .45s cubic-bezier(.3, 1.6, .5, 1); transition: opacity .4s, transform .4s;
+}
+.toast.weg { opacity: 0; transform: translateY(-20px); }
+.toast-emoji { font-size: 40px; line-height: 1; }
+@keyframes toastIn { from { transform: translateY(-40px) scale(.8); opacity: 0 } }
+
+.mini-bord { position: relative; width: 100%; aspect-ratio: 1600 / 1000; border-radius: 18px; overflow: hidden; box-shadow: var(--schaduw); }
+.mini-pionnen { position: absolute; inset: 0; pointer-events: none; }
+.mini-pion { position: absolute; width: 7%; aspect-ratio: 1; transform: translate(-50%, -50%); transition: left .5s, top .5s; }
+.mini-pion .avatar { --maat: 100%; width: 100%; height: 100%; border-width: 2px; font-size: 3vw; box-shadow: 0 0 0 1px #fff; }
+.mini-pion.ik { width: 9%; z-index: 2; }
+.mini-pion.ik .avatar { box-shadow: 0 0 0 2px #fff, 0 0 12px 3px var(--kleur); }
+
+.kopje-badges { margin: 10px 0 0; font-size: 1.3rem; }
+.badge-raster { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.badge {
+  position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px;
+  padding: 12px 8px; border-radius: 18px; background: rgba(255, 255, 255, .04); border: 1px dashed var(--rand); opacity: .55;
+}
+.badge.verdiend { opacity: 1; border: 1px solid rgba(255, 209, 102, .6); background: linear-gradient(160deg, rgba(255, 209, 102, .18), rgba(255, 93, 143, .12)); }
+.badge-emoji { font-size: 34px; }
+.badge strong { font-size: .95rem; }
+.badge .klein { font-size: .72rem; }
+.badge-aantal { position: absolute; top: 6px; right: 8px; font-size: .75rem; font-weight: 700; color: var(--goud); }
+.nieuwe-badges-tel { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.nieuwe-badges-tel strong { color: var(--goud); }
+
+.snijden > .kaart { max-width: 420px; align-items: stretch; text-align: center; }
+.snij-kader { position: relative; width: 100%; aspect-ratio: 1; border-radius: 18px; overflow: hidden; touch-action: none; background: #000; }
+.snij-doek { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.snij-masker { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle closest-side, transparent 0 99%, rgba(10, 5, 30, .65) 100%);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .2); }
+.snij-masker::after { content: ''; position: absolute; inset: 0; margin: auto; width: 99%; height: 99%; border-radius: 50%; border: 3px dashed rgba(255, 255, 255, .8); }
+.zoom-rij { display: flex; align-items: center; gap: 10px; font-size: 1.3rem; }
+.zoom-schuif { flex: 1; accent-color: var(--goud); padding: 0; border: 0; background: none; }

@@ -1,7 +1,9 @@
 // De telefoon: profiel kiezen/maken, meedoen, en op je beurt de toverstaf schudden.
 import { maakBackend } from './backend.js';
 import { laadBord, tegelOp, MODI, schatDuur } from './regels.js';
-import { $, h, avatar, dobbelsteen, leesHash, wacht } from './gedeeld.js';
+import { $, h, avatar, dobbelsteen, leesHash, wacht, REACTIES } from './gedeeld.js';
+import { BADGES, badgeVan } from './badges.js';
+import { tekenBord } from './bordtekening.js';
 
 const app = $('#app');
 const tabs = $('#tabs');
@@ -93,7 +95,7 @@ function bewerkProfiel(profiel) {
     const inp = h('input', { type: 'file', accept: 'image/*', ...(camera ? { capture: 'user' } : {}) });
     inp.onchange = async () => {
       if (!inp.files[0]) return;
-      try { foto = await maakAvatarFoto(inp.files[0]); toonFoto(); }
+      try { const nieuw = await snijBij(inp.files[0]); if (nieuw) { foto = nieuw; toonFoto(); } }
       catch { melding.textContent = 'Die foto kon ik niet lezen.'; }
     };
     inp.click();
@@ -122,14 +124,67 @@ function bewerkProfiel(profiel) {
     h('button', { type: 'button', class: 'knop zacht', onclick: () => (profiel ? (tab = 'profiel', render()) : kiesProfiel()) }, 'Terug')));
 }
 
-/** Snijdt het midden vierkant uit, verkleint naar 320×320 en maakt er een JPEG van. */
-async function maakAvatarFoto(bestand) {
+/** Laat je de foto verschuiven en inzoomen binnen een rondje; geeft een JPEG van 320×320 terug. */
+async function snijBij(bestand) {
   const bitmap = await createImageBitmap(bestand, { imageOrientation: 'from-image' });
-  const zijde = Math.min(bitmap.width, bitmap.height);
-  const doek = document.createElement('canvas');
-  doek.width = doek.height = 320;
-  doek.getContext('2d').drawImage(bitmap, (bitmap.width - zijde) / 2, (bitmap.height - zijde) / 2, zijde, zijde, 0, 0, 320, 320);
-  return doek.toDataURL('image/jpeg', 0.82);
+  const Z = 560;                                   // interne resolutie van het voorbeeld
+  const basis = Math.max(Z / bitmap.width, Z / bitmap.height);
+  let zoom = 1, x = 0, y = 0;
+  const doek = h('canvas', { width: Z, height: Z, class: 'snij-doek' });
+  const ctx = doek.getContext('2d');
+  const teken = () => {
+    const w = bitmap.width * basis * zoom, hh = bitmap.height * basis * zoom;
+    const mx = (w - Z) / 2, my = (hh - Z) / 2;
+    x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y));
+    ctx.clearRect(0, 0, Z, Z);
+    ctx.drawImage(bitmap, Z / 2 - w / 2 + x, Z / 2 - hh / 2 + y, w, hh);
+  };
+  teken();
+
+  // Slepen met één vinger, knijpen met twee vingers.
+  const vingers = new Map();
+  let knijpStart = null;
+  const schaal = () => Z / doek.getBoundingClientRect().width;
+  doek.addEventListener('pointerdown', e => { doek.setPointerCapture(e.pointerId); vingers.set(e.pointerId, [e.clientX, e.clientY]); });
+  doek.addEventListener('pointermove', e => {
+    const vorig = vingers.get(e.pointerId);
+    if (!vorig) return;
+    vingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (vingers.size === 1) { x += (e.clientX - vorig[0]) * schaal(); y += (e.clientY - vorig[1]) * schaal(); }
+    else if (vingers.size === 2) {
+      const [a, b] = [...vingers.values()];
+      const afstand = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (knijpStart) zoom = Math.max(1, Math.min(4, knijpStart.zoom * afstand / knijpStart.afstand));
+      else knijpStart = { afstand, zoom };
+      schuif.value = zoom;
+    }
+    teken();
+  });
+  const los = e => { vingers.delete(e.pointerId); if (vingers.size < 2) knijpStart = null; };
+  doek.addEventListener('pointerup', los);
+  doek.addEventListener('pointercancel', los);
+  const schuif = h('input', { type: 'range', min: 1, max: 4, step: 0.01, value: 1, class: 'zoom-schuif' });
+  schuif.addEventListener('input', () => { zoom = +schuif.value; teken(); });
+
+  return new Promise(resolve => {
+    const klaar = gebruik => {
+      dlg.remove();
+      if (!gebruik) return resolve(null);
+      const uit = document.createElement('canvas');
+      uit.width = uit.height = 320;
+      uit.getContext('2d').drawImage(doek, 0, 0, Z, Z, 0, 0, 320, 320);
+      resolve(uit.toDataURL('image/jpeg', 0.82));
+    };
+    const dlg = h('div', { class: 'dialoog snijden' },
+      h('div', { class: 'kaart' },
+        h('h2', {}, 'Zet je gezicht in het rondje'),
+        h('div', { class: 'snij-kader' }, doek, h('div', { class: 'snij-masker' })),
+        h('label', { class: 'zoom-rij' }, '🔍', schuif),
+        h('p', { class: 'klein' }, 'Sleep om te verschuiven, knijp of schuif om in te zoomen.'),
+        h('button', { class: 'knop groot', onclick: () => klaar(true) }, 'Gebruik deze foto'),
+        h('button', { class: 'knop zacht', onclick: () => klaar(false) }, 'Annuleren')));
+    document.body.append(dlg);
+  });
 }
 
 // ---------------------------------------------------------------- verbinding
@@ -146,6 +201,11 @@ async function verbind() {
     render();
   });
   kanaal.op('statsBijgewerkt', async () => { await laadProfielen(); render(); });
+  kanaal.op('gebeurtenis', g => {
+    if (g.speler !== mijnId) return;
+    navigator.vibrate?.(g.slecht ? [300, 100, 300] : [80, 50, 80, 50, 160]);
+    toonToast(g.emoji, g.tekst);
+  });
   await kanaal.klaar;
   kanaal.stuur('hallo', {});
   kanaal.stuur('meedoen', { id: mijnId });
@@ -159,6 +219,54 @@ async function verbind() {
 
 async function houdWakker() {
   try { await navigator.wakeLock?.request('screen'); } catch {}
+}
+
+function toonToast(emoji, tekst) {
+  document.querySelector('.toast')?.remove();
+  const t = h('div', { class: 'toast' }, h('span', { class: 'toast-emoji' }, emoji ?? '✨'), h('span', {}, tekst));
+  document.body.append(t);
+  setTimeout(() => t.classList.add('weg'), 3200);
+  setTimeout(() => t.remove(), 3700);
+}
+
+// ---------------------------------------------------------------- reacties
+let laatsteReactie = 0;
+function reactieBalk() {
+  if (!ikInSpel()) return null;
+  return h('div', { class: 'reacties' }, REACTIES.map(emoji => h('button', {
+    class: 'reactie-knop',
+    onclick: e => {
+      if (Date.now() - laatsteReactie < 700) return;
+      laatsteReactie = Date.now();
+      kanaal.stuur('reactie', { id: mijnId, emoji });
+      navigator.vibrate?.(20);
+      const k = e.currentTarget;
+      k.classList.remove('pop'); void k.offsetWidth; k.classList.add('pop');
+    } }, emoji)));
+}
+
+// ---------------------------------------------------------------- minibord
+let mini = null;
+function miniBord() {
+  if (!mini || mini.modus !== staat.modus) {
+    const { element, posities } = tekenBord(bord, staat.modus);
+    element.classList.add('mini-bord');
+    const laag = h('div', { class: 'mini-pionnen' });
+    element.append(laag);
+    mini = { element, posities, laag, modus: staat.modus };
+  }
+  const groepen = {};
+  for (const sp of staat.spelers) (groepen[sp.pos] ??= []).push(sp);
+  mini.laag.replaceChildren(...staat.spelers.map(sp => {
+    const [px, py] = mini.posities[sp.pos] ?? mini.posities[0];
+    const groep = groepen[sp.pos], i = groep.indexOf(sp), n = groep.length;
+    const hoek = (i / n) * Math.PI * 2, r = n > 1 ? 22 : 0;
+    const el = h('div', { class: 'mini-pion' + (sp.id === mijnId ? ' ik' : ''),
+      style: { left: (px + Math.cos(hoek) * r) / 16 + '%', top: (py + Math.sin(hoek) * r) / 10 + '%', '--kleur': sp.kleur } },
+      avatar(profielen.get(sp.id), sp.kleur));
+    return el;
+  }));
+  return mini.element;
 }
 
 // ---------------------------------------------------------------- schudden
@@ -246,6 +354,7 @@ function renderLobby() {
     } }, '🪄 Toverstaf (schudden) aanzetten'),
     doetMee && bewegingAan && h('p', { class: 'klein midden-tekst' }, '🪄 Schudden staat aan'),
     doetMee && h('button', { class: 'knop groot', onclick: () => kanaal.stuur('start', { id: mijnId }) }, 'Start het spel! ✨'),
+    reactieBalk(),
     h('button', { class: 'knop zacht klein', onclick: () => { kanaal.stuur('verlaat', { id: mijnId }); kiesProfiel(); } }, 'Ander profiel kiezen')));
 }
 
@@ -280,7 +389,9 @@ function renderSpel() {
         h('strong', {}, tegel?.naam ? `Vak ${mij.pos}: ${tegel.naam} ${tegel.emoji ?? ''}` : `Je staat op vak ${mij.pos}`),
         h('span', { class: 'klein' },
           mij.vast > 0 ? '🔒 Je zit vast…' : mij.overslaan > 0 ? '🫖 Je slaat een beurt over' : `Nog ${staat.eind - mij.pos} vakjes tot het kasteel`))),
-    staat.log?.[0] && h('p', { class: 'laatste' }, staat.log[0])));
+    staat.log?.[0] && h('p', { class: 'laatste' }, staat.log[0]),
+    reactieBalk(),
+    mij && miniBord()));
 }
 
 function renderEinde() {
@@ -293,7 +404,11 @@ function renderEinde() {
     h('div', { class: 'kaart midden-kaart' },
       h('div', { class: 'groot-emoji' }, gewonnen ? '👑' : plek === 2 ? '🥈' : plek === 3 ? '🥉' : '🎈'),
       h('h1', {}, gewonnen ? 'Jij hebt gewonnen!' : `${winnaar?.naam} heeft gewonnen!`),
-      plek > 0 && !gewonnen && h('p', {}, `Jij bent ${plek}e geworden. Goed gespeeld!`)),
+      plek > 0 && !gewonnen && h('p', {}, `Jij bent ${plek}e geworden. Goed gespeeld!`),
+      (staat.badges?.[mijnId]?.nieuw ?? []).length > 0 && h('div', { class: 'nieuwe-badges-tel' },
+        h('strong', {}, 'Nieuwe badges!'),
+        h('div', { class: 'badge-raster' }, staat.badges[mijnId].nieuw.map(id => { const b = badgeVan(id); return b && badgeTegel(b, true, 1); })))),
+    reactieBalk(),
     h('button', { class: 'knop groot', onclick: () => kanaal.stuur('opnieuw', {}) }, 'Nog een potje!'),
     h('button', { class: 'knop zacht', onclick: async () => { tab = 'profiel'; await laadProfielen().catch(() => {}); render(); } }, '⭐ Bekijk mijn statistieken')));
 }
@@ -321,8 +436,18 @@ function renderProfiel() {
       stat('👽', 'keer geruild', p.keer_geruild),
       stat('🧞', 'extra wensen', p.keer_nogmaals),
       stat('⚡', 'snelste winst (worpen)', p.snelste_winst)),
+    h('h2', { class: 'kopje-badges' }, `🎖️ Badges ${Object.keys(p.badges ?? {}).length}/${BADGES.length}`),
+    h('div', { class: 'badge-raster' }, BADGES.map(b => badgeTegel(b, !!p.badges?.[b.id], p.badges?.[b.id]?.aantal))),
     !kamer && h('p', { class: 'klein midden-tekst' }, 'Scan de QR-code op het bord om mee te spelen.'),
     h('button', { class: 'knop zacht klein', onclick: () => { if (kanaal && staat?.fase === 'lobby') kanaal.stuur('verlaat', { id: mijnId }); kiesProfiel(); } }, 'Wissel van speler')));
+}
+
+function badgeTegel(b, verdiend, aantal) {
+  return h('div', { class: 'badge' + (verdiend ? ' verdiend' : ''), title: b.uitleg },
+    h('span', { class: 'badge-emoji' }, verdiend ? b.emoji : '❔'),
+    h('strong', {}, b.naam),
+    h('span', { class: 'klein' }, b.uitleg),
+    verdiend && aantal > 1 && h('span', { class: 'badge-aantal' }, `${aantal}×`));
 }
 
 opstarten();

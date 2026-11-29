@@ -16,7 +16,7 @@ Open daarna http://localhost:7800/bord.html. Zonder Supabase-gegevens in `js/con
 
 ## Online (Supabase + GitHub Pages)
 
-1. Voer `supabase/schema.sql` uit in het Supabase-project. Alles komt in een eigen schema `ganzenbord`, dat niet via de API bereikbaar is. Toegang loopt alleen via de `gz_*`-functies, die de gezinscode controleren.
+1. Voer `supabase/schema.sql` en daarna `supabase/fase3.sql` uit in het Supabase-project. Alles komt in een eigen schema `ganzenbord`, dat niet via de API bereikbaar is. Toegang loopt alleen via de `gz_*`-functies, die de gezinscode controleren.
 2. Vul `SUPABASE_URL` en de publishable key in `js/config.js` in.
 3. Zet de site online via GitHub Pages. Dat geeft automatisch HTTPS, en dat is nodig om te kunnen schudden op een iPhone.
 
