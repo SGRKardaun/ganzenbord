@@ -263,3 +263,24 @@ body.tv { overflow: hidden; height: 100vh; }
   border: 2px solid var(--rand); background: rgba(255, 255, 255, .05);
 }
 .keuze-knop.gekozen { border-color: var(--goud); background: rgba(255, 209, 102, .16); }
+
+/* ---------------- lichte modus (trage tv-browsers) ---------------- */
+body.licht .sterren { display: none; }
+body.licht .sterren-svg circle,
+body.licht .kasteel .raam,
+body.licht .logo,
+body.licht .vak.type-finish .emoji { animation: none !important; }
+body.licht .kaart, body.licht .tabs { backdrop-filter: none; -webkit-backdrop-filter: none; }
+body.licht .kaart { background: #22155a; }
+body.licht .bord { box-shadow: none; }
+body.licht .bord-svg { will-change: transform; }          /* bord als vaste laag: pionnen schuiven er alleen overheen */
+body.licht .pion.aan-beurt .avatar { animation: none; box-shadow: 0 0 0 4px #fff, 0 0 0 8px var(--kleur); }
+body.licht .avatar { box-shadow: 0 0 0 2px rgba(255, 255, 255, .85); }
+body.licht .beurt-kaart { box-shadow: none; }
+body.licht .deeltje { filter: none !important; }
+body.licht .deeltje.streep, body.licht .deeltje.spoor, body.licht .deeltje.rook { display: none; }
+body.licht .dobbel { box-shadow: inset 0 -5px 0 #d8c9f5; }
+body.licht .banner { box-shadow: none; }
+body.licht .confetti i:nth-child(3n), body.licht .confetti i:nth-child(3n+1) { display: none; }
+body.licht .qr { box-shadow: none; }
+body.licht .modus.gekozen { box-shadow: none; }

@@ -21,7 +21,7 @@ const KLEUR = {
 // Eenvoudige, vaste 'willekeur' zodat de sterren elke keer op dezelfde plek staan.
 function rng(zaad) { return () => ((zaad = (zaad * 16807) % 2147483647) / 2147483647); }
 
-export function tekenBord(bord, modus) {
+export function tekenBord(bord, modus, { licht = false } = {}) {
   const aantal = bord.eind - 1;                 // tegels 1..62 liggen op de baan, 63 is het kasteel
   const pad = maakPad(aantal);
   const kasteelPos = [832, 640];
@@ -118,6 +118,12 @@ export function tekenBord(bord, modus) {
   const svg = s('svg', { viewBox: `0 0 ${VB.w} ${VB.h}`, class: 'bord-svg', role: 'img', 'aria-label': bord.naam },
     defs, clips, achtergrond, scene, weg, start, tegelGroep);
 
+  if (licht) {
+    // Filters (schaduw, gloed) en bewegende onderdelen kosten op een tv te veel rekenkracht.
+    svg.querySelectorAll('[filter]').forEach(el => el.removeAttribute('filter'));
+    svg.querySelectorAll('.vuurwerk').forEach(el => el.remove());
+    svg.querySelectorAll('.sterren-svg circle').forEach((el, i) => { if (i % 3) el.remove(); });
+  }
   const element = document.createElement('div');
   element.className = 'bord';
   element.append(svg);

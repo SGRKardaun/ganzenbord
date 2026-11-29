@@ -4,7 +4,7 @@ import './polyfills.js';
 import { maakBackend } from './backend.js';
 import { MODI, MAX_SPELERS, KLEUREN, laadBord, tegelOp, nieuweSpeler, startSpel, speelBeurt,
          gooiDobbelstenen, eindstand, schatDuur } from './regels.js';
-import { $, h, avatar, dobbelsteen, geluid, wacht, REACTIES } from './gedeeld.js';
+import { $, h, avatar, dobbelsteen, geluid, wacht, REACTIES, lichteModus, zetLichteModus } from './gedeeld.js';
 import { tekenBord } from './bordtekening.js';
 import { maakEffecten } from './effecten.js';
 import { maakCamera } from './camera.js';
@@ -26,6 +26,8 @@ let bezig = false;
 let animatieSpeler = null;     // wiens beurt er nu op het scherm wordt afgespeeld
 const actieveSpeler = () => (bezig && animatieSpeler) || staat.spelers[staat.beurt];
 const weergave = {};               // speler-id -> vak dat nu op het scherm staat
+const cameraKeuze = () => staat.camera ?? (lichteModus() ? 'vast' : 'mee');
+
 function nieuweStaat() {
   return { fase: 'lobby', modus: 'normaal', bordId: 'disney', spelers: [], beurt: 0, ronde: 1, log: [], winnaar: null };
 }
@@ -262,8 +264,13 @@ function renderLobby() {
         h('strong', {}, m.naam), h('span', { class: 'duur' }, schatDuur(m.id, Math.max(2, spelers.length))), h('span', { class: 'klein' }, m.uitleg)))),
       h('div', { class: 'camera-keuze' }, h('span', {}, '🎥 Camera'),
         [['mee', 'Beweegt mee'], ['vast', 'Vast']].map(([id, label]) => h('button', {
-          class: 'keuze-knop' + ((staat.camera ?? 'mee') === id ? ' gekozen' : ''),
+          class: 'keuze-knop' + (cameraKeuze() === id ? ' gekozen' : ''),
           onclick: () => { staat.camera = id; bewaar(); render(); } }, label))),
+      h('div', { class: 'camera-keuze' }, h('span', {}, '⚡ Lichte modus'),
+        [[true, 'Aan'], [false, 'Uit']].map(([aan, label]) => h('button', {
+          class: 'keuze-knop' + (lichteModus() === aan ? ' gekozen' : ''),
+          onclick: () => { zetLichteModus(aan); delete app.dataset.scherm; render(); } }, label)),
+        h('span', { class: 'klein' }, 'voor trage tv-browsers')),
       h('button', { class: 'knop groot start', disabled: !spelers.length, onclick: beginSpel },
         spelers.length ? 'Start het spel! ✨' : 'Wachten op spelers…'))));
 }
@@ -371,7 +378,7 @@ let posities = [];   // vak -> [x, y] in viewBox-eenheden
 let fx = null;       // animaties voor speciale tegels
 let cam = null;      // camera die meebeweegt tijdens een beurt
 function bouwBord() {
-  const { element, posities: p } = tekenBord(bord, staat.modus);
+  const { element, posities: p } = tekenBord(bord, staat.modus, { licht: lichteModus() });
   posities = p;
   element.append(h('div', { class: 'pionnen' }));
   fx = maakEffecten(element, id => $(`.pion[data-id="${id}"]`, app));
@@ -385,7 +392,7 @@ function renderSpel() {
     const wrap = h('div', { class: 'bord-wrap' }, bouwBord());
     app.replaceChildren(h('div', { class: 'spel' }, wrap, h('aside', { class: 'zijbalk' })));
     cam = maakCamera(wrap, $('.bord', wrap), vak => posities[vak] ?? posities[0]);
-    cam.aan = staat.camera !== 'vast';
+    cam.aan = cameraKeuze() === 'mee';
     for (const s of staat.spelers) weergave[s.id] ??= s.pos;
   }
   if (!bezig) for (const s of staat.spelers) weergave[s.id] = s.pos;
@@ -471,9 +478,9 @@ function renderZijbalk() {
     h('footer', { class: 'zij-voet' },
       h('button', { class: 'knop zacht klein', onclick: () => { geluid.aan = !geluid.aan; renderZijbalk(); } }, geluid.aan ? '🔊 Geluid' : '🔇 Geluid'),
       h('button', { class: 'knop zacht klein', onclick: () => {
-        staat.camera = staat.camera === 'vast' ? 'mee' : 'vast'; bewaar();
-        if (cam) cam.aan = staat.camera !== 'vast';
-        renderZijbalk(); } }, staat.camera === 'vast' ? '📌 Camera vast' : '🎥 Camera mee'),
+        staat.camera = cameraKeuze() === 'vast' ? 'mee' : 'vast'; bewaar();
+        if (cam) cam.aan = staat.camera === 'mee';
+        renderZijbalk(); } }, cameraKeuze() === 'vast' ? '📌 Camera vast' : '🎥 Camera mee'),
       h('button', { class: 'knop zacht klein', onclick: spelBeeindigen }, '⏹ Spel beëindigen'))].filter(Boolean));
 }
 
@@ -713,6 +720,7 @@ if (staat.fase === 'einde' && !staat.opgeslagen) setTimeout(slaResultaatOp, 1000
     zet(i, vak) { staat.spelers[i].pos = vak; weergave[staat.spelers[i].id] = vak; staat.beurt = i; bewaar(); render(); },
     gooi: ogen => doeBeurt(ogen),
   };
+  document.body.classList.toggle('licht', lichteModus());
   window.__gzGestart = true;
   opstarten();
 })();

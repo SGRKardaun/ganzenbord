@@ -84,6 +84,17 @@ function glij(van, naar, duur, type = 'sine', vol = 0.1, wacht = 0) {
 
 export const REACTIES = ['😂', '😱', '👏', '❤️', '🔥', '😭', '🎉', '🤞'];
 
+/** Smart-tv-browsers (LG webOS, Samsung Tizen, …) zijn traag: daar standaard de lichte modus. */
+export const isTv = /SmartTV|Web0S|WebOS|NetCast|Tizen|HbbTV|BRAVIA|AFTS|AFTM|CrKey/i.test(navigator.userAgent);
+export function lichteModus() {
+  const keuze = localStorage.getItem('gz-licht');
+  return keuze ? keuze === 'aan' : isTv;
+}
+export function zetLichteModus(aan) {
+  localStorage.setItem('gz-licht', aan ? 'aan' : 'uit');
+  document.body.classList.toggle('licht', aan);
+}
+
 export const wacht = ms => new Promise(r => setTimeout(r, ms));
 
 /** Leest #k=...&r=... uit de URL. */

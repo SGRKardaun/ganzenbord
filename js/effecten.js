@@ -33,6 +33,7 @@ export function maakEffecten(bordEl, pionVan) {
   }
 
   function regen(emoji, p, aantal, klasse = 'spat', spreiding = 7) {
+    if (document.body.classList.contains('licht')) aantal = Math.ceil(aantal / 3);
     for (let i = 0; i < aantal; i++) {
       const a = Math.random() * Math.PI * 2, r = spreiding * (0.5 + Math.random());
       deeltje(emoji, p, klasse, 1300, { '--dx': `${Math.cos(a) * r}vw`, '--dy': `${Math.sin(a) * r}vw`, '--draai': `${Math.random() * 720 - 360}deg` });
