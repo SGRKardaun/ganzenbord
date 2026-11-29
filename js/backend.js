@@ -1,6 +1,7 @@
 // Eén laag voor opslag + live verbinding. Supabase online, of een lokale
 // testmodus (localStorage + BroadcastChannel) als er geen config is.
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { createClient } from '@supabase/supabase-js';
 
 const LOKAAL = !SUPABASE_URL || new URLSearchParams(location.search).has('lokaal');
 
@@ -10,7 +11,6 @@ export async function maakBackend() {
 
 // ---------- Supabase ----------
 async function supabaseBackend() {
-  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
   const sb = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
   const rpc = async (fn, args) => {
     const { data, error } = await sb.rpc(fn, args);

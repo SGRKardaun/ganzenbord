@@ -1,4 +1,5 @@
 // De telefoon: profiel kiezen/maken, meedoen, en op je beurt de toverstaf schudden.
+import './polyfills.js';
 import { maakBackend } from './backend.js';
 import { laadBord, tegelOp, MODI, schatDuur } from './regels.js';
 import { $, h, avatar, dobbelsteen, leesHash, wacht, REACTIES } from './gedeeld.js';
@@ -18,8 +19,7 @@ const sleutel = localStorage.getItem('gz-sleutel') ?? '';
 const kamer = hash.r ?? sessionStorage.getItem('gz-kamer');
 let mijnId = localStorage.getItem('gz-mijn-profiel');
 
-const backend = await maakBackend();
-const bord = laadBord(await (await fetch('borden/disney.json')).json());
+let backend, bord;   // worden geladen in start() onderaan
 
 let profielen = new Map();
 let kanaal = null;
@@ -450,4 +450,13 @@ function badgeTegel(b, verdiend, aantal) {
     verdiend && aantal > 1 && h('span', { class: 'badge-aantal' }, `${aantal}×`));
 }
 
-opstarten();
+(async function start() {
+  try {
+    backend = await maakBackend();
+    bord = laadBord(await (await fetch('borden/disney.json')).json());
+  } catch (e) {
+    return scherm(h('div', { class: 'midden kaart' }, h('h1', {}, '😿 Oeps'), h('p', {}, 'Het spel kon niet laden.'), h('p', { class: 'klein' }, String(e && e.message))));
+  }
+  window.__gzGestart = true;
+  opstarten();
+})();

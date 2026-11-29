@@ -9,6 +9,8 @@ Multiplayer ganzenbord voor het hele gezin: de tv of tablet is het speelbord en 
 ## Lokaal testen
 
 ```
+npm install      (eenmalig)
+node tools/bouw.js   (na elke wijziging in js/ of css/)
 node tools/serve.js
 ```
 

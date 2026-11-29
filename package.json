@@ -1,0 +1,15 @@
+{
+  "name": "ganzenbord",
+  "private": true,
+  "description": "Multiplayer ganzenbord: tv als bord, telefoon als toverstaf",
+  "scripts": {
+    "bouw": "node tools/bouw.js",
+    "start": "node tools/serve.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

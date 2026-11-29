@@ -53,7 +53,7 @@ body.tv { overflow: hidden; height: 100vh; }
 /* pionnen */
 .pionnen { position: absolute; inset: 0; pointer-events: none; }
 .pion {
-  position: absolute; width: calc(100% * 74 / 1600); aspect-ratio: 1;
+  position: absolute; width: calc(100% * 74 / 1600); height: calc(100% * 74 / 1000);
   transform: translate(-50%, -50%) scale(var(--schaal, 1));
   transition: left .24s ease-out, top .24s ease-out, transform .3s;
 }
@@ -90,7 +90,7 @@ body.tv { overflow: hidden; height: 100vh; }
 
 /* melding bovenaan het bord */
 .banner {
-  position: fixed; z-index: 40; top: 3.2vh; left: calc((100vw - max(300px, 22vw)) / 2);
+  position: fixed; z-index: 40; top: 3.2vh; left: 39vw;
   transform: translateX(-50%);
   display: flex; align-items: center; gap: 18px; text-align: left;
   max-width: min(760px, 60vw); padding: 14px 26px 14px 14px;

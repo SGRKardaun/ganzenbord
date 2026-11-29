@@ -3,7 +3,7 @@ import { geluid, wacht } from './gedeeld.js';
 
 // Wacht op een animatie, maar nooit langer dan nodig: in een tabblad op de
 // achtergrond lopen animaties niet door en zou het spel anders blijven hangen.
-const klaar = (anim, duur) => Promise.race([anim.finished.catch(() => {}), wacht(duur + 150)]);
+const klaar = (anim, duur) => anim.finished ? Promise.race([anim.finished.catch(() => {}), wacht(duur + 150)]) : wacht(duur);
 
 /**
  * @param {HTMLElement} bordEl   het .bord-element (pionnen + effecten liggen erin)

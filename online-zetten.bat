@@ -21,6 +21,19 @@ echo  Plaatjes koppelen...
 node tools\plaatjes-koppelen.js
 echo.
 
+if not exist node_modules\esbuild (
+  echo  Bouwgereedschap installeren, alleen de eerste keer...
+  call npm install --no-audit --no-fund
+  echo.
+)
+echo  Spel bouwen, ook voor oudere tv-browsers...
+node tools\bouw.js
+if errorlevel 1 (
+  echo  Bouwen mislukt, er is niets geupload.
+  goto einde
+)
+echo.
+
 %GIT% add -A
 %GIT% diff --cached --quiet
 if %errorlevel%==0 (

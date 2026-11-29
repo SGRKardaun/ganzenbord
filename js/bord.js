@@ -1,5 +1,6 @@
 // Het centrale speelbord (TV / tablet). Dit scherm is de spelleider:
 // het gooit de dobbelstenen, past de regels toe en stuurt de stand naar de telefoons.
+import './polyfills.js';
 import { maakBackend } from './backend.js';
 import { MODI, MAX_SPELERS, laadBord, tegelOp, nieuweSpeler, startSpel, speelBeurt,
          gooiDobbelstenen, eindstand, schatDuur } from './regels.js';
@@ -10,8 +11,7 @@ import { verdiendeBadges, badgeVan, BADGES } from './badges.js';
 
 const app = $('#app');
 
-const backend = await maakBackend();
-const bord = laadBord(await (await fetch('borden/disney.json')).json());
+let backend, bord;   // worden geladen in start() onderaan
 
 let sleutel = localStorage.getItem('gz-sleutel') ?? '';
 let kamer = localStorage.getItem('gz-kamer');
@@ -25,7 +25,7 @@ let animatieSpeler = null;     // wiens beurt er nu op het scherm wordt afgespee
 const actieveSpeler = () => (bezig && animatieSpeler) || staat.spelers[staat.beurt];
 const weergave = {};               // speler-id -> vak dat nu op het scherm staat
 function nieuweStaat() {
-  return { fase: 'lobby', modus: 'normaal', bordId: bord.id, spelers: [], beurt: 0, ronde: 1, log: [], winnaar: null };
+  return { fase: 'lobby', modus: 'normaal', bordId: 'disney', spelers: [], beurt: 0, ronde: 1, log: [], winnaar: null };
 }
 function maakKamercode() {
   const t = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -338,9 +338,21 @@ function renderSpel() {
     for (const s of staat.spelers) weergave[s.id] ??= s.pos;
   }
   if (!bezig) for (const s of staat.spelers) weergave[s.id] = s.pos;
+  pasBordAan();
   plaatsPionnen();
   renderZijbalk();
 }
+
+/** Bord zo groot mogelijk maken met de juiste verhouding (werkt ook in oude tv-browsers). */
+function pasBordAan() {
+  const wrap = $('.bord-wrap', app), el = $('.bord', app);
+  if (!wrap || !el) return;
+  const r = wrap.getBoundingClientRect();
+  const w = Math.min(r.width, r.height * 1.6);
+  el.style.width = w + 'px';
+  el.style.height = w / 1.6 + 'px';
+}
+window.addEventListener('resize', pasBordAan);
 
 function plaatsPionnen() {
   const laag = $('.pionnen', app);
@@ -598,10 +610,16 @@ if (staat.fase !== 'lobby') staat.spelers.forEach(s => (weergave[s.id] = s.pos))
 if (staat.fase === 'spel') delete staat.opgeslagen;
 if (staat.fase === 'einde' && !staat.opgeslagen) setTimeout(slaResultaatOp, 1000);
 
-// Testhulp (alleen in de lokale testmodus): gzTest.zet(speler, vak) en gzTest.gooi([3]).
-if (backend.soort === 'lokaal') window.gzTest = {
-  zet(i, vak) { staat.spelers[i].pos = vak; weergave[staat.spelers[i].id] = vak; staat.beurt = i; bewaar(); render(); },
-  gooi: ogen => doeBeurt(ogen),
-};
-
-opstarten();
+(async function start() {
+  try {
+    backend = await maakBackend();
+    bord = laadBord(await (await fetch('borden/disney.json')).json());
+  } catch (e) { return toonFout('Het spel kon niet laden.', e); }
+  // Testhulp (alleen in de lokale testmodus): gzTest.zet(speler, vak) en gzTest.gooi([3]).
+  if (backend.soort === 'lokaal') window.gzTest = {
+    zet(i, vak) { staat.spelers[i].pos = vak; weergave[staat.spelers[i].id] = vak; staat.beurt = i; bewaar(); render(); },
+    gooi: ogen => doeBeurt(ogen),
+  };
+  window.__gzGestart = true;
+  opstarten();
+})();
