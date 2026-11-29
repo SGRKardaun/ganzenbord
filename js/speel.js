@@ -27,6 +27,8 @@ let staat = null;
 let tab = 'spel';
 let verzonden = 0;          // tijdstip waarop we 'gooi' stuurden
 let bewegingAan = false;
+let laatsteMeedoen = 0;     // wanneer we voor het laatst 'meedoen' stuurden
+const uitgestapt = () => sessionStorage.getItem('gz-uitgestapt') === kamer;
 
 const ik = () => profielen.get(mijnId);
 const ikInSpel = () => staat?.spelers.find(s => s.id === mijnId);
@@ -73,8 +75,21 @@ function kiesProfiel() {
         h('div', { class: 'avatar l plus' }, h('span', {}, '＋')), h('span', {}, 'Nieuw profiel')))));
 }
 
+function doeMee() {
+  sessionStorage.removeItem('gz-uitgestapt');
+  laatsteMeedoen = Date.now();
+  kanaal.stuur('meedoen', { id: mijnId });
+}
+
+function stop() {
+  if (!confirm('Wil je stoppen met dit spel? Je pion gaat van het bord.')) return;
+  sessionStorage.setItem('gz-uitgestapt', kamer);
+  kanaal.stuur('verlaat', { id: mijnId });
+}
+
 function kies(id) {
   mijnId = id;
+  sessionStorage.removeItem('gz-uitgestapt');
   localStorage.setItem('gz-mijn-profiel', id);
   if (kanaal) { kanaal.stuur('meedoen', { id }); render(); }
   else verbind();
@@ -195,6 +210,10 @@ async function verbind() {
     const vorige = staat;
     staat = nieuw;
     if (staat.spelers.some(s => !profielen.has(s.id))) await laadProfielen().catch(() => {});
+    if (!ikInSpel() && !uitgestapt() && staat.spelers.length < 6 && Date.now() - laatsteMeedoen > 3000) {
+      laatsteMeedoen = Date.now();
+      kanaal.stuur('meedoen', { id: mijnId });
+    }
     if (verzonden && (staat.bezig || aanBeurt()?.id !== mijnId)) verzonden = 0;
     const wasAlMijnBeurt = vorige?.fase === 'spel' && !vorige.bezig && vorige.spelers[vorige.beurt]?.id === mijnId;
     if (ikBenAanDeBeurt() && !staat.bezig && !wasAlMijnBeurt) navigator.vibrate?.([80, 60, 80]);
@@ -208,9 +227,8 @@ async function verbind() {
   });
   await kanaal.klaar;
   kanaal.stuur('hallo', {});
-  kanaal.stuur('meedoen', { id: mijnId });
   // Blijf het bord groeten tot er antwoord is.
-  (async () => { while (!staat) { await wacht(2500); kanaal.stuur('hallo', {}); kanaal.stuur('meedoen', { id: mijnId }); } })();
+  (async () => { while (!staat) { await wacht(2500); kanaal.stuur('hallo', {}); } })();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { kanaal.stuur('hallo', {}); houdWakker(); }
   });
@@ -345,7 +363,7 @@ function renderLobby() {
           h('p', {}, `Speelduur: ${MODI[staat.modus].naam} (${schatDuur(staat.modus, Math.max(2, staat.spelers.length))}). Wachten tot iedereen er is…`))
       : h('div', { class: 'kaart midden-kaart' },
           h('h1', {}, staat.spelers.length >= 6 ? 'Het spel zit vol' : 'Doe je mee?'),
-          staat.spelers.length < 6 && h('button', { class: 'knop groot', onclick: () => kanaal.stuur('meedoen', { id: mijnId }) }, 'Meedoen')),
+          staat.spelers.length < 6 && h('button', { class: 'knop groot', onclick: doeMee }, 'Meedoen')),
     h('div', { class: 'mini-spelers' }, staat.spelers.map(s => h('div', {}, avatar(profielen.get(s.id), s.kleur), h('span', {}, s.naam)))),
     doetMee && !bewegingAan && h('button', { class: 'knop zacht', onclick: async () => {
       const ok = await zetBewegingAan();
@@ -355,7 +373,7 @@ function renderLobby() {
     doetMee && bewegingAan && h('p', { class: 'klein midden-tekst' }, '🪄 Schudden staat aan'),
     doetMee && h('button', { class: 'knop groot', onclick: () => kanaal.stuur('start', { id: mijnId }) }, 'Start het spel! ✨'),
     reactieBalk(),
-    h('button', { class: 'knop zacht klein', onclick: () => { kanaal.stuur('verlaat', { id: mijnId }); kiesProfiel(); } }, 'Ander profiel kiezen')));
+    h('button', { class: 'knop zacht klein', onclick: () => { sessionStorage.setItem('gz-uitgestapt', kamer); kanaal.stuur('verlaat', { id: mijnId }); kiesProfiel(); } }, 'Ander profiel kiezen')));
 }
 
 function renderSpel() {
@@ -366,7 +384,11 @@ function renderSpel() {
 
   let midden;
   if (!mij) {
-    midden = h('div', { class: 'kaart midden-kaart' }, h('h1', {}, 'Er is een spel bezig'), h('p', {}, 'Bij het volgende potje kun je meedoen.'));
+    midden = h('div', { class: 'kaart midden-kaart' }, h('h1', {}, 'Er is een spel bezig'),
+      staat.spelers.length < 6
+        ? [h('p', {}, 'Je kunt meteen aanschuiven! Je begint bij de speler die het verst achter ligt.'),
+           h('button', { class: 'knop groot', onclick: doeMee }, 'Doe mee! 🎲')]
+        : h('p', {}, 'Het spel zit vol (6 spelers). Bij het volgende potje kun je meedoen.'));
   } else if (ikBenAanDeBeurt() && !staat.bezig) {
     const wachtOpBord = verzonden && Date.now() - verzonden < 3000;
     midden = h('button', { class: 'toverstaf' + (wachtOpBord ? ' verzonden' : ''), onclick: async () => { await zetBewegingAan(); gooi(); } },
@@ -391,7 +413,8 @@ function renderSpel() {
           mij.vast > 0 ? '🔒 Je zit vast…' : mij.overslaan > 0 ? '🫖 Je slaat een beurt over' : `Nog ${staat.eind - mij.pos} vakjes tot het kasteel`))),
     staat.log?.[0] && h('p', { class: 'laatste' }, staat.log[0]),
     reactieBalk(),
-    mij && miniBord()));
+    mij && miniBord(),
+    mij && h('button', { class: 'knop zacht klein', onclick: stop }, '🚪 Stoppen met spelen')));
 }
 
 function renderEinde() {
@@ -439,7 +462,7 @@ function renderProfiel() {
     h('h2', { class: 'kopje-badges' }, `🎖️ Badges ${Object.keys(p.badges ?? {}).length}/${BADGES.length}`),
     h('div', { class: 'badge-raster' }, BADGES.map(b => badgeTegel(b, !!p.badges?.[b.id], p.badges?.[b.id]?.aantal))),
     !kamer && h('p', { class: 'klein midden-tekst' }, 'Scan de QR-code op het bord om mee te spelen.'),
-    h('button', { class: 'knop zacht klein', onclick: () => { if (kanaal && staat?.fase === 'lobby') kanaal.stuur('verlaat', { id: mijnId }); kiesProfiel(); } }, 'Wissel van speler')));
+    h('button', { class: 'knop zacht klein', onclick: () => { if (kanaal) { sessionStorage.setItem('gz-uitgestapt', kamer); kanaal.stuur('verlaat', { id: mijnId }); } kiesProfiel(); } }, 'Wissel van speler')));
 }
 
 function badgeTegel(b, verdiend, aantal) {

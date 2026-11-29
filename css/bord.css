@@ -224,3 +224,16 @@ body.tv { overflow: hidden; height: 100vh; }
 .record-wie span { color: var(--goud); font-weight: 600; }
 .onderling li { justify-content: center; font-weight: 600; }
 .onderling .score { font-size: 1.4rem; color: var(--goud); min-width: 5ch; text-align: center; }
+
+/* ---------------- meedoen en stoppen tijdens het spel ---------------- */
+.spelers-lijst .weg-klein {
+  width: 26px; height: 26px; border-radius: 50%; border: 0; cursor: pointer; flex: none;
+  background: rgba(255, 255, 255, .1); color: var(--zacht); font-size: 18px; line-height: 1; opacity: .5;
+}
+.spelers-lijst .weg-klein:hover, .spelers-lijst .weg-klein:focus { opacity: 1; background: rgba(255, 93, 143, .5); color: #fff; outline: none; }
+.meedoen-klein { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 16px; background: rgba(255, 255, 255, .06); border: 1px solid var(--rand); }
+.meedoen-klein .qr { width: 92px; padding: 6px; border-radius: 10px; flex: none; box-shadow: none; }
+.meedoen-klein > div { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.meedoen-klein .klein { font-size: .8rem; line-height: 1.25; }
+.vraag { max-width: 520px !important; text-align: center; }
+.vraag .knop { width: 100%; }

@@ -2,7 +2,7 @@
 // het gooit de dobbelstenen, past de regels toe en stuurt de stand naar de telefoons.
 import './polyfills.js';
 import { maakBackend } from './backend.js';
-import { MODI, MAX_SPELERS, laadBord, tegelOp, nieuweSpeler, startSpel, speelBeurt,
+import { MODI, MAX_SPELERS, KLEUREN, laadBord, tegelOp, nieuweSpeler, startSpel, speelBeurt,
          gooiDobbelstenen, eindstand, schatDuur } from './regels.js';
 import { $, h, avatar, dobbelsteen, geluid, wacht, REACTIES } from './gedeeld.js';
 import { tekenBord } from './bordtekening.js';
@@ -89,18 +89,10 @@ async function verbind() {
   kanaal.op('meedoen', async ({ id }) => {
     if (!profielen.has(id)) await laadProfielen();
     const p = profielen.get(id);
-    if (p && staat.fase === 'lobby' && !staat.spelers.some(s => s.id === id) && staat.spelers.length < MAX_SPELERS) {
-      staat.spelers.push(nieuweSpeler(p, staat.spelers.length));
-      geluid.plop();
-      bewaar(); render();
-    }
+    if (p) voegSpelerToe(p);
     stuurStaat();
   });
-  kanaal.op('verlaat', ({ id }) => {
-    if (staat.fase !== 'lobby') return;
-    staat.spelers = staat.spelers.filter(s => s.id !== id);
-    bewaar(); render(); stuurStaat();
-  });
+  kanaal.op('verlaat', ({ id }) => verwijderSpeler(id));
   kanaal.op('profiel', async () => { await laadProfielen(); syncNamen(); render(); stuurStaat(); });
   kanaal.op('gooi', ({ id }) => {
     if (staat.fase === 'spel' && !bezig && staat.spelers[staat.beurt]?.id === id) doeBeurt();
@@ -136,6 +128,61 @@ function toonReactie(id, emoji) {
   document.body.append(el);
   setTimeout(() => el.remove(), 2600);
   void speler;
+}
+
+/** Speler toevoegen, ook midden in een spel (begint dan bij de speler die het verst achter ligt). */
+function voegSpelerToe(p) {
+  if (staat.spelers.some(s => s.id === p.id) || staat.spelers.length >= MAX_SPELERS) return false;
+  const sp = nieuweSpeler(p, staat.spelers.length);
+  const bezet = new Set(staat.spelers.map(s => s.kleur));
+  sp.kleur = KLEUREN.find(k => !bezet.has(k)) ?? sp.kleur;
+  if (staat.fase === 'spel') {
+    sp.pos = staat.spelers.length ? Math.min(...staat.spelers.map(s => s.pos)) : 0;
+    weergave[sp.id] = sp.pos;
+    logRegel(`${sp.naam} doet mee! ${sp.pos ? `Begint op vak ${sp.pos}.` : ''}`);
+    toonBanner('👋', `${sp.naam} doet mee!`, sp.pos ? `Je begint op vak ${sp.pos}, net als de laatste speler.` : 'Je begint bij de start.', 2200, 'klein-banner');
+  }
+  staat.spelers.push(sp);
+  geluid.plop();
+  bewaar();
+  if (bezig) { renderZijbalk(); plaatsPionnen(); } else render();
+  stuurStaat();
+  return true;
+}
+
+/** Speler weghalen, op elk moment. Tijdens een animatie wachten we tot de beurt klaar is. */
+const teVerwijderen = new Set();
+function verwijderSpeler(id) {
+  if (bezig) { teVerwijderen.add(id); return; }
+  const i = staat.spelers.findIndex(s => s.id === id);
+  if (i < 0) return;
+  const [weg] = staat.spelers.splice(i, 1);
+  if (staat.fase === 'spel') {
+    logRegel(`${weg.naam} is gestopt.`);
+    if (!staat.spelers.length) { naarLobby(true); return; }
+    if (i < staat.beurt) staat.beurt--;
+    if (staat.beurt >= staat.spelers.length) { staat.beurt = 0; staat.ronde++; }
+  }
+  bewaar(); render(); stuurStaat();
+}
+
+/** Eenvoudig keuzevenster (werkt ook met de afstandsbediening van de tv). */
+function vraag(titel, tekst, knoppen) {
+  const sluit = () => dlg.remove();
+  const dlg = h('div', { class: 'dialoog', onclick: e => e.target === dlg && sluit() },
+    h('div', { class: 'kaart vraag' },
+      h('h2', {}, titel), tekst && h('p', {}, tekst),
+      knoppen.map(([label, actie, klasse]) => h('button', { class: 'knop ' + (klasse ?? 'zacht'), onclick: () => { sluit(); actie?.(); } }, label))));
+  document.body.append(dlg);
+  dlg.querySelector('button')?.focus();
+}
+
+function spelBeeindigen() {
+  vraag('Spel beëindigen?', 'Dit potje telt dan niet mee voor de statistieken.', [
+    ['🔄 Nieuw potje, zelfde spelers', () => naarLobby(true), 'groot'],
+    ['👥 Terug naar de lobby, nieuwe spelers', () => naarLobby(false)],
+    ['▶️ Toch doorspelen', null],
+  ]);
 }
 
 function syncNamen() {
@@ -275,11 +322,7 @@ function kiesGast() {
   const beschikbaar = [...profielen.values()].filter(p => !staat.spelers.some(s => s.id === p.id));
   const naam = h('input', { placeholder: 'Naam', maxlength: 24 });
   const sluit = () => dlg.remove();
-  const voegToe = p => {
-    if (staat.spelers.length >= MAX_SPELERS) return;
-    staat.spelers.push(nieuweSpeler(p, staat.spelers.length));
-    bewaar(); sluit(); render(); stuurStaat();
-  };
+  const voegToe = p => { voegSpelerToe(p); sluit(); };
   const dlg = h('div', { class: 'dialoog', onclick: e => e.target === dlg && sluit() },
     h('div', { class: 'kaart' },
       h('h2', {}, 'Wie speelt er mee zonder telefoon?'),
@@ -409,11 +452,17 @@ function renderZijbalk() {
       h('span', { class: 'naam' }, s.naam),
       s.overslaan > 0 && h('span', { title: 'Slaat een beurt over' }, '🫖'),
       s.vast > 0 && h('span', { title: 'Zit vast' }, '🔒'),
-      h('span', { class: 'pos' }, s.pos)))),
+      h('span', { class: 'pos' }, s.pos),
+      h('button', { class: 'weg-klein', title: `${s.naam} laten stoppen`,
+        onclick: () => vraag(`${s.naam} laten stoppen?`, null, [[`Ja, ${s.naam} stopt`, () => verwijderSpeler(s.id), 'groot'], ['Nee', null]]) }, '×')))),
+    staat.fase === 'spel' && h('div', { class: 'meedoen-klein' },
+      qrSvg(speelUrl()),
+      h('div', {}, h('strong', {}, 'Meedoen?'), h('span', { class: 'klein' }, 'Scan de code, ook midden in het spel.'),
+        staat.spelers.length < MAX_SPELERS && h('button', { class: 'knop zacht klein', onclick: kiesGast }, '＋ Speler zonder telefoon'))),
     h('ol', { class: 'log' }, staat.log.slice(0, 5).map(r => h('li', {}, r))),
     h('footer', { class: 'zij-voet' },
       h('button', { class: 'knop zacht klein', onclick: () => { geluid.aan = !geluid.aan; renderZijbalk(); } }, geluid.aan ? '🔊 Geluid' : '🔇 Geluid'),
-      h('button', { class: 'knop zacht klein', onclick: () => { if (confirm('Spel stoppen en terug naar de lobby?')) naarLobby(true); } }, '⏹ Stoppen'))].filter(Boolean));
+      h('button', { class: 'knop zacht klein', onclick: spelBeeindigen }, '⏹ Spel beëindigen'))].filter(Boolean));
 }
 
 function renderEinde() {
@@ -460,6 +509,8 @@ async function doeBeurt(geforceerd) {
   finally {
     bezig = false;
     animatieSpeler = null;
+    for (const id of teVerwijderen) verwijderSpeler(id);
+    teVerwijderen.clear();
     for (const s of staat.spelers) weergave[s.id] = s.pos;
     render();
     stuurStaat();
