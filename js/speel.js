@@ -6,6 +6,8 @@ import { $, h, avatar, dobbelsteen, leesHash, wacht, REACTIES } from './gedeeld.
 import { BADGES, badgeVan } from './badges.js';
 import { tekenBord } from './bordtekening.js';
 
+const FIGUREN = [['gans', '🪿', 'Gans'], ['teddy', '🧸', 'Teddy'], ['robot', '🤖', 'Robot'], ['kikker', '🐸', 'Kikker'], ['theepot', '🫖', 'Theepot'], ['paddenstoel', '🍄', 'Paddenstoel']];
+
 const app = $('#app');
 const tabs = $('#tabs');
 
@@ -365,6 +367,7 @@ function renderLobby() {
           h('h1', {}, staat.spelers.length >= 6 ? 'Het spel zit vol' : 'Doe je mee?'),
           staat.spelers.length < 6 && h('button', { class: 'knop groot', onclick: doeMee }, 'Meedoen')),
     h('div', { class: 'mini-spelers' }, staat.spelers.map(s => h('div', {}, avatar(profielen.get(s.id), s.kleur), h('span', {}, s.naam)))),
+    doetMee && figuurKiezer(doetMee),
     doetMee && !bewegingAan && h('button', { class: 'knop zacht', onclick: async () => {
       const ok = await zetBewegingAan();
       if (!ok) alert('Schudden lukt niet op deze telefoon. Je kunt ook gewoon op de knop tikken.');
@@ -463,6 +466,16 @@ function renderProfiel() {
     h('div', { class: 'badge-raster' }, BADGES.map(b => badgeTegel(b, !!p.badges?.[b.id], p.badges?.[b.id]?.aantal))),
     !kamer && h('p', { class: 'klein midden-tekst' }, 'Scan de QR-code op het bord om mee te spelen.'),
     h('button', { class: 'knop zacht klein', onclick: () => { if (kanaal) { sessionStorage.setItem('gz-uitgestapt', kamer); kanaal.stuur('verlaat', { id: mijnId }); } kiesProfiel(); } }, 'Wissel van speler')));
+}
+
+/** Kies je speelfiguur voor het 3D-bord. */
+function figuurKiezer(mij) {
+  return h('div', { class: 'figuur-kiezer' },
+    h('strong', {}, 'Kies je figuur (3D-bord)'),
+    h('div', { class: 'figuren' }, FIGUREN.map(([id, emoji, naam]) => h('button', {
+      class: 'figuur-knop' + (mij.figuur === id ? ' gekozen' : ''),
+      onclick: () => { kanaal.stuur('figuur', { id: mijnId, figuur: id }); navigator.vibrate?.(30); mij.figuur = id; render(); } },
+      h('span', { class: 'figuur-emoji' }, emoji), h('span', {}, naam)))));
 }
 
 function badgeTegel(b, verdiend, aantal) {

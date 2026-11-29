@@ -99,6 +99,14 @@ async function verbind() {
     stuurStaat();
   });
   kanaal.op('verlaat', ({ id }) => verwijderSpeler(id));
+  kanaal.op('figuur', ({ id, figuur }) => {
+    if (!/^[a-z]{2,20}$/.test(figuur ?? '')) return;
+    const keuzes = JSON.parse(localStorage.getItem('gz-figuren') ?? '{}');
+    keuzes[id] = figuur;
+    localStorage.setItem('gz-figuren', JSON.stringify(keuzes));
+    const sp = staat.spelers.find(s => s.id === id);
+    if (sp) { sp.figuur = figuur; bewaar(); if (!bezig) render(); else plaatsPionnen(); stuurStaat(); }
+  });
   kanaal.op('profiel', async () => { await laadProfielen(); syncNamen(); render(); stuurStaat(); });
   kanaal.op('gooi', ({ id }) => {
     if (staat.fase === 'spel' && !bezig && staat.spelers[staat.beurt]?.id === id) doeBeurt();
@@ -141,6 +149,9 @@ function toonReactie(id, emoji) {
 function voegSpelerToe(p) {
   if (staat.spelers.some(s => s.id === p.id) || staat.spelers.length >= MAX_SPELERS) return false;
   const sp = nieuweSpeler(p, staat.spelers.length);
+  const gekozen = JSON.parse(localStorage.getItem('gz-figuren') ?? '{}')[p.id];
+  const FIG = ['gans', 'teddy', 'robot', 'kikker', 'theepot', 'paddenstoel'];
+  sp.figuur = gekozen ?? FIG.find(f => !staat.spelers.some(s => s.figuur === f)) ?? FIG[staat.spelers.length % FIG.length];
   const bezet = new Set(staat.spelers.map(s => s.kleur));
   sp.kleur = KLEUREN.find(k => !bezet.has(k)) ?? sp.kleur;
   if (staat.fase === 'spel') {
@@ -202,7 +213,7 @@ function stuurStaat() {
   const { fase, modus, spelers, beurt, ronde, laatsteWorp, log, winnaar } = staat;
   kanaal.stuur('staat', { fase, modus, beurt, ronde, laatsteWorp, log: log.slice(0, 4), winnaar, bezig, actief: actieveSpeler()?.id,
     bord: bord.naam, eind: bord.eind, badges: staat.badges ?? null,
-    spelers: spelers.map(({ id, naam, kleur, pos, overslaan, vast, stats }) => ({ id, naam, kleur, pos, overslaan, vast, stats })) });
+    spelers: spelers.map(({ id, naam, kleur, pos, overslaan, vast, stats, figuur }) => ({ id, naam, kleur, pos, overslaan, vast, stats, figuur })) });
 }
 
 async function vraagWakeLock() {
@@ -739,6 +750,11 @@ if (staat.fase === 'einde' && !staat.opgeslagen) setTimeout(slaResultaatOp, 1000
   };
   document.body.classList.toggle('licht', lichteModus() && !IS_3D);
   document.body.classList.toggle('is-3d', IS_3D);
+  {   // spelers uit een eerder bewaard spel een figuur geven
+    const keuzes = JSON.parse(localStorage.getItem('gz-figuren') ?? '{}');
+    const FIG = ['gans', 'teddy', 'robot', 'kikker', 'theepot', 'paddenstoel'];
+    staat.spelers.forEach((sp, i) => { sp.figuur ??= keuzes[sp.id] ?? FIG[i % FIG.length]; });
+  }
   window.__gzGestart = true;
   opstarten();
 })();

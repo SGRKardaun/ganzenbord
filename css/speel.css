@@ -129,3 +129,14 @@ body.telefoon { min-height: 100dvh; padding-bottom: calc(74px + env(safe-area-in
 .snij-masker::after { content: ''; position: absolute; inset: 0; margin: auto; width: 99%; height: 99%; border-radius: 50%; border: 3px dashed rgba(255, 255, 255, .8); }
 .zoom-rij { display: flex; align-items: center; gap: 10px; font-size: 1.3rem; }
 .zoom-schuif { flex: 1; accent-color: var(--goud); padding: 0; border: 0; background: none; }
+
+/* figuurkeuze */
+.figuur-kiezer { display: flex; flex-direction: column; gap: 8px; }
+.figuur-kiezer strong { text-align: center; }
+.figuren { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.figuur-knop {
+  font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 10px 4px; border-radius: 16px; border: 2px solid var(--rand); background: rgba(255, 255, 255, .06); font-size: .85rem;
+}
+.figuur-knop .figuur-emoji { font-size: 30px; }
+.figuur-knop.gekozen { border-color: var(--goud); background: rgba(255, 209, 102, .16); box-shadow: 0 0 16px rgba(255, 209, 102, .35); }

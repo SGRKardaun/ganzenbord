@@ -11,6 +11,7 @@ import { geluid, wacht } from '../gedeeld.js';
 import { maakLucht, maakLandschap, maakKasteel, maakStartBord } from './wereld.js';
 import { maakRoute } from './route.js';
 import { laadModellen } from './modellen.js';
+import { maakFiguur, standaardFiguur } from './figuren.js';
 import { laadPlaatje, tegelTextuur, emojiTextuur, kaartjeTextuur, avatarTextuur, vlekTextuur } from './texturen.js';
 
 const KLEUR = {
@@ -157,11 +158,13 @@ export function maak3D({ bord, modus, profielVan }) {
     const voet = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.12, 24),
       new THREE.MeshStandardMaterial({ color: kleur, roughness: 0.35, emissive: kleur, emissiveIntensity: 0.25 }));
     voet.position.y = 0.06; voet.castShadow = true;
-    const stok = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.35, 8), new THREE.MeshStandardMaterial({ color: '#ffffff' }));
-    stok.position.y = 0.28;
-    const gezicht = new THREE.Sprite(new THREE.SpriteMaterial({ map: avatarTextuur(profielVan(sp.id), sp.kleur), transparent: true }));
-    gezicht.scale.set(0.72, 0.72, 1);
-    gezicht.position.y = 0.78;
+    voet.scale.set(1, 0.4, 1); voet.position.y = 0.025;
+    const figuurId = sp.figuur ?? standaardFiguur(0);
+    const figuur = maakFiguur(figuurId, sp.kleur, avatarTextuur(profielVan(sp.id), sp.kleur));
+    figuur.groep.position.y = 0.05;
+    const draaier = new THREE.Group();   // draait het figuur in de looprichting
+    draaier.add(figuur.groep);
+    const gezicht = figuur.gezicht;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.035, 8, 32),
       new THREE.MeshStandardMaterial({ color: kleur, emissive: kleur, emissiveIntensity: 1.4 }));
     ring.rotation.x = Math.PI / 2; ring.position.y = 0.05; ring.visible = false;
@@ -182,9 +185,9 @@ export function maak3D({ bord, modus, profielVan }) {
     const thee = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTextuur('🫖'), transparent: true }));
     thee.scale.set(0.35, 0.35, 1); thee.position.set(0.32, 1.2, 0); thee.visible = false;
 
-    groep.add(voet, stok, gezicht, ring, kooi, thee);
+    groep.add(voet, draaier, ring, kooi, thee);
     scene.add(groep, schaduw);
-    return { groep, gezicht, ring, kooi, thee, schaduw, doel: new THREE.Vector3(), van: new THREE.Vector3(),
+    return { groep, gezicht, figuur, figuurId, draaier, kijk: 0, ring, kooi, thee, schaduw, doel: new THREE.Vector3(), van: new THREE.Vector3(),
              hopStart: 0, hopDuur: 0, hopHoogte: 0, zweef: 0, zweefDoel: 0, vrij: false, schaal: 1, eerste: true, wiebel: 0 };
   }
 
@@ -193,6 +196,13 @@ export function maak3D({ bord, modus, profielVan }) {
     for (const sp of spelers) (groepen[weergave[sp.id] ?? sp.pos] ??= []).push(sp);
     for (const sp of spelers) {
       let p = pionnen.get(sp.id);
+      if (p && sp.figuur && p.figuurId !== sp.figuur) {
+        const oud = p.groep.position.clone(), oudDoel = p.doel.clone();
+        scene.remove(p.groep, p.schaduw);
+        p = maakPion(sp); p.groep.position.copy(oud); p.doel.copy(oudDoel); p.eerste = false;
+        pionnen.set(sp.id, p);
+        burst('✨', oud, 4, 1);
+      }
       if (!p) { p = maakPion(sp); pionnen.set(sp.id, p); }
       const vak = Math.max(0, Math.min(weergave[sp.id] ?? sp.pos, bord.eind));
       const groep = groepen[vak], i = groep.indexOf(sp), n = groep.length;
@@ -331,6 +341,8 @@ export function maak3D({ bord, modus, profielVan }) {
     snelheid(v) { snel.classList.toggle('aan', !!v && camAan); },
     herstel() { pasAan(); },
   };
+
+  if (window.__gz3d) window.__gz3d.cam = camApi;
 
   // ---------------- effecten (zelfde aanroepen als het 2D-bord) ----------------
   const fx = {
@@ -584,8 +596,14 @@ export function maak3D({ bord, modus, profielVan }) {
         }
       }
       p.zweef += (p.zweefDoel - p.zweef) * (1 - Math.exp(-dt * 6));
-      p.gezicht.position.y = 0.78 + Math.sin(t * 2 + p.groep.id) * 0.03;
-      p.gezicht.position.x = p.wiebel ? Math.sin(t * 40) * 0.05 * p.wiebel : 0;
+      const loopt = p.vrij || p.hopDuur > 0 || p.groep.position.distanceToSquared(p.doel) > 0.0004 || p.zweef > 0.05;
+      p.figuur.tik(t, loopt);
+      // Figuren kijken altijd naar de camera, zodat je ieders gezicht ziet.
+      p.kijk = Math.atan2(camera.position.x - p.groep.position.x, camera.position.z - p.groep.position.z);
+      let verschil = p.kijk - p.draaier.rotation.y;
+      verschil = Math.atan2(Math.sin(verschil), Math.cos(verschil));
+      p.draaier.rotation.y += verschil * (1 - Math.exp(-dt * 10));
+      p.draaier.position.x = p.wiebel ? Math.sin(t * 40) * 0.05 * p.wiebel : 0;
       p.groep.scale.setScalar(Math.max(0.001, p.schaal));
       p.ring.scale.setScalar(1 + Math.sin(t * 5) * 0.08);
       p.thee.position.y = 1.2 + Math.sin(t * 2.5) * 0.05;
