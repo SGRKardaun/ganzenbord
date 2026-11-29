@@ -150,7 +150,7 @@ function voegSpelerToe(p) {
   if (staat.spelers.some(s => s.id === p.id) || staat.spelers.length >= MAX_SPELERS) return false;
   const sp = nieuweSpeler(p, staat.spelers.length);
   const gekozen = JSON.parse(localStorage.getItem('gz-figuren') ?? '{}')[p.id];
-  const FIG = ['gans', 'teddy', 'robot', 'kikker', 'theepot', 'paddenstoel'];
+  const FIG = ['robot', 'panda', 'hondje', 'alpaca', 'kikker', 'mannetje', 'gans', 'teddy'];
   sp.figuur = gekozen ?? FIG.find(f => !staat.spelers.some(s => s.figuur === f)) ?? FIG[staat.spelers.length % FIG.length];
   const bezet = new Set(staat.spelers.map(s => s.kleur));
   sp.kleur = KLEUREN.find(k => !bezet.has(k)) ?? sp.kleur;
@@ -821,7 +821,7 @@ if (staat.fase === 'einde' && !staat.opgeslagen) setTimeout(slaResultaatOp, 1000
   document.body.classList.toggle('is-3d', IS_3D);
   {   // spelers uit een eerder bewaard spel een figuur geven
     const keuzes = JSON.parse(localStorage.getItem('gz-figuren') ?? '{}');
-    const FIG = ['gans', 'teddy', 'robot', 'kikker', 'theepot', 'paddenstoel'];
+    const FIG = ['robot', 'panda', 'hondje', 'alpaca', 'kikker', 'mannetje', 'gans', 'teddy'];
     staat.spelers.forEach((sp, i) => { sp.figuur ??= keuzes[sp.id] ?? FIG[i % FIG.length]; });
   }
   window.__gzGestart = true;

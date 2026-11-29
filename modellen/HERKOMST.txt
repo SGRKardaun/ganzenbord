@@ -6,3 +6,7 @@
 - Nature Kit               – Kenney (kenney.nl)           – kampvuur, waterlelies, houtstapel, hek, cactussen, pompoen, bordje, zuil
 
 Gedownload via opengameart.org en omgezet met tools/modellen.js (texturen 512 px webp, gecomprimeerde geometrie).
+
+Speelfiguren (geanimeerd, CC0) – Quaternius via poly.pizza:
+- fig_robot.glb (Animated Robot), fig_kikker.glb (Frog), fig_panda.glb (Panda),
+  fig_hondje.glb (Shiba Inu), fig_alpaca.glb (Alpaca), fig_mannetje.glb (Animated Platformer Character)

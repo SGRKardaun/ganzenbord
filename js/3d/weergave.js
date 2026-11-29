@@ -11,7 +11,7 @@ import { geluid, wacht } from '../gedeeld.js';
 import { maakLucht, maakLandschap, maakKasteel, maakStartBord } from './wereld.js';
 import { maakRoute } from './route.js';
 import { laadModellen } from './modellen.js';
-import { maakFiguur, standaardFiguur } from './figuren.js';
+import { maakFiguur, standaardFiguur, laadFiguren } from './figuren.js';
 import { laadPlaatje, tegelTextuur, emojiTextuur, kaartjeTextuur, avatarTextuur, vlekTextuur } from './texturen.js';
 
 const KLEUR = {
@@ -78,6 +78,7 @@ export function maak3D({ bord, modus, profielVan }) {
 
   maakLucht(scene);
   const modellenKlaar = laadModellen();
+  const figurenKlaar = laadFiguren();
   const natuur = maakLandschap(scene, route, modellenKlaar);
   const kasteelPlek = route.kasteel.clone();
   kasteelPlek.y = route.basis(kasteelPlek.x, kasteelPlek.z) - 0.1;
@@ -155,9 +156,22 @@ export function maak3D({ bord, modus, profielVan }) {
     const figuurId = sp.figuur ?? standaardFiguur(0);
     const figuur = maakFiguur(figuurId, sp.kleur, avatarTextuur(profielVan(sp.id), sp.kleur));
     figuur.groep.position.y = 0.05;
-    const draaier = new THREE.Group();   // draait het figuur in de looprichting
+    const draaier = new THREE.Group();   // draait het figuur naar de camera
     draaier.add(figuur.groep);
     const gezicht = figuur.gezicht;
+    // Pijltje in de kleur van de speler, boven het hoofd (of boven het fotorondje).
+    const pijl = new THREE.Group();
+    const pijlMat = new THREE.MeshStandardMaterial({ color: kleur, emissive: kleur, emissiveIntensity: 0.9, roughness: 0.3 });
+    const punt = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.24, 4), pijlMat);
+    punt.rotation.x = Math.PI;
+    const steel = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.14, 0.07), pijlMat);
+    steel.position.y = 0.17;
+    const rand = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.29, 4), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.BackSide }));
+    rand.rotation.x = Math.PI;
+    pijl.add(rand, punt, steel);
+    const pijlHoogte = (figuur.gezichtBoven ? gezicht.position.y + 0.38 : figuur.kopHoogte + 0.22) + 0.05;
+    pijl.position.y = pijlHoogte;
+    groep.add(pijl);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.035, 8, 32),
       new THREE.MeshStandardMaterial({ color: kleur, emissive: kleur, emissiveIntensity: 1.4 }));
     ring.rotation.x = Math.PI / 2; ring.position.y = 0.05; ring.visible = false;
@@ -180,7 +194,7 @@ export function maak3D({ bord, modus, profielVan }) {
 
     groep.add(voet, draaier, ring, kooi, thee);
     scene.add(groep, schaduw);
-    return { groep, gezicht, figuur, figuurId, draaier, kijk: 0, ring, kooi, thee, schaduw, doel: new THREE.Vector3(), van: new THREE.Vector3(),
+    return { groep, gezicht, figuur, figuurId, draaier, kijk: 0, pijl, pijlHoogte, ring, kooi, thee, schaduw, doel: new THREE.Vector3(), van: new THREE.Vector3(),
              hopStart: 0, hopDuur: 0, hopHoogte: 0, zweef: 0, zweefDoel: 0, vrij: false, schaal: 1, eerste: true, wiebel: 0 };
   }
 
@@ -197,6 +211,7 @@ export function maak3D({ bord, modus, profielVan }) {
         burst('✨', oud, 4, 1);
       }
       if (!p) { p = maakPion(sp); pionnen.set(sp.id, p); }
+      p.speler = { id: sp.id, kleur: sp.kleur, figuur: sp.figuur };
       const vak = Math.max(0, Math.min(weergave[sp.id] ?? sp.pos, bord.eind));
       const groep = groepen[vak], i = groep.indexOf(sp), n = groep.length;
       const hoek = (i / n) * Math.PI * 2;
@@ -223,6 +238,18 @@ export function maak3D({ bord, modus, profielVan }) {
   }
 
   const pionPos = id => (pionnen.get(id)?.groep.position ?? plek[0]).clone();
+
+  figurenKlaar.then(() => {
+    for (const [id, p] of [...pionnen]) {
+      const sp = p.speler;
+      if (!sp) continue;
+      const pos = p.groep.position.clone(), doel = p.doel.clone();
+      scene.remove(p.groep, p.schaduw);
+      const nieuw = maakPion(sp);
+      nieuw.groep.position.copy(pos); nieuw.doel.copy(doel); nieuw.eerste = false;
+      pionnen.set(id, nieuw);
+    }
+  });
 
   // ---------------- kleine animatiemotor ----------------
   const animaties = new Set();
@@ -402,7 +429,7 @@ export function maak3D({ bord, modus, profielVan }) {
     herstel() { pasAan(); },
   };
 
-  if (window.__gz3d) window.__gz3d.cam = camApi;
+  if (window.__gz3d) { window.__gz3d.cam = camApi; window.__gz3d.pionnen = pionnen; }
 
   // ---------------- effecten (zelfde aanroepen als het 2D-bord) ----------------
   const fx = {
@@ -657,7 +684,9 @@ export function maak3D({ bord, modus, profielVan }) {
       }
       p.zweef += (p.zweefDoel - p.zweef) * (1 - Math.exp(-dt * 6));
       const loopt = p.vrij || p.hopDuur > 0 || p.groep.position.distanceToSquared(p.doel) > 0.0004 || p.zweef > 0.05;
-      p.figuur.tik(t, loopt);
+      p.figuur.tik(t, loopt && (stap.duur < 150 ? 'snel' : true), dt);
+      p.pijl.position.y = p.pijlHoogte + Math.sin(t * 3 + p.groep.id) * 0.06;
+      p.pijl.rotation.y = t * 1.5;
       // Figuren kijken altijd naar de camera, zodat je ieders gezicht ziet.
       p.kijk = Math.atan2(camera.position.x - p.groep.position.x, camera.position.z - p.groep.position.z);
       let verschil = p.kijk - p.draaier.rotation.y;

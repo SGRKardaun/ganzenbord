@@ -1,15 +1,92 @@
-// Grappige speelfiguren voor het 3D-bord, met een eigen loopanimatie.
-// Het gezicht is de foto van de speler (een sprite die altijd naar de camera kijkt).
+// Speelfiguren voor het 3D-bord.
+// - Geanimeerde modellen (CC0, Quaternius via poly.pizza): robot, kikker, panda, hondje, alpaca, mannetje.
+//   De foto van de speler zweeft dan in een rondje boven het hoofd.
+// - Zelfgemaakt: gans en teddybeer; daar is de foto het hoofd.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as kloonSkelet } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 export const FIGUREN = [
-  { id: 'gans',        naam: 'Gans',          emoji: '🪿' },
-  { id: 'teddy',       naam: 'Teddybeer',     emoji: '🧸' },
-  { id: 'robot',       naam: 'Robotje',       emoji: '🤖' },
-  { id: 'kikker',      naam: 'Kikker',        emoji: '🐸' },
-  { id: 'theepot',     naam: 'Theepot',       emoji: '🫖' },
-  { id: 'paddenstoel', naam: 'Paddenstoel',   emoji: '🍄' },
+  { id: 'robot',    naam: 'Robot',     emoji: '🤖' },
+  { id: 'panda',    naam: 'Panda',     emoji: '🐼' },
+  { id: 'hondje',   naam: 'Hondje',    emoji: '🐕' },
+  { id: 'alpaca',   naam: 'Alpaca',    emoji: '🦙' },
+  { id: 'kikker',   naam: 'Kikker',    emoji: '🐸' },
+  { id: 'mannetje', naam: 'Mannetje',  emoji: '🧒' },
+  { id: 'gans',     naam: 'Gans',      emoji: '🪿' },
+  { id: 'teddy',    naam: 'Teddybeer', emoji: '🧸' },
 ];
+
+// Welke animaties bij welk figuur horen (de eerste die bestaat wordt gebruikt).
+const MODEL = {
+  robot:    { hoogte: 0.95, rust: ['Robot_Idle'], lopen: ['Robot_Walking'], rennen: ['Robot_Running'], springen: ['Robot_Jump'], blij: ['Robot_Dance', 'Robot_Wave'], snelheid: 1.4 },
+  kikker:   { hoogte: 0.3,  rust: ['Frog_Idle'], lopen: ['Frog_Jump'], rennen: ['Frog_Jump'], springen: ['Frog_Jump'], blij: ['Frog_Jump'], snelheid: 1.6 },
+  panda:    { hoogte: 0.78, rust: ['Idle'], lopen: ['Walk'], rennen: ['Run'], springen: ['Jump'], blij: ['Wave', 'Yes'], snelheid: 1.5 },
+  hondje:   { hoogte: 0.6,  rust: ['Idle'], lopen: ['Walk'], rennen: ['Gallop'], springen: ['Gallop_Jump'], blij: ['Idle_2'], snelheid: 1.5 },
+  alpaca:   { hoogte: 0.95, rust: ['Idle'], lopen: ['Walk'], rennen: ['Gallop'], springen: ['Gallop_Jump'], blij: ['Idle_2'], snelheid: 1.4 },
+  mannetje: { hoogte: 0.85, rust: ['Idle'], lopen: ['Walk'], rennen: ['Run'], springen: ['Jump'], blij: ['Wave', 'Yes'], snelheid: 1.5 },
+};
+const geladen = new Map();   // id -> { scene, clips, hoogte, bodem }
+
+export async function laadFiguren(basis = 'modellen/') {
+  const loader = new GLTFLoader();
+  await Promise.all(Object.keys(MODEL).map(id => new Promise(res => {
+    loader.load(basis + 'fig_' + id + '.glb', gltf => {
+      gltf.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+      const box = new THREE.Box3().setFromObject(gltf.scene);
+      geladen.set(id, { scene: gltf.scene, clips: gltf.animations, hoogte: Math.max(0.01, box.max.y - box.min.y), bodem: box.min.y });
+      res();
+    }, undefined, () => res());
+  })));
+  return geladen.size;
+}
+
+const zoekClip = (clips, namen) => {
+  for (const n of namen) {
+    const c = clips.find(c => c.name === n) ?? clips.find(c => c.name.endsWith('|' + n));
+    if (c) return c;
+  }
+  return null;
+};
+
+/** Figuur op basis van een geanimeerd model, of null als het (nog) niet geladen is. */
+function maakModelFiguur(id) {
+  const bron = geladen.get(id), cfg = MODEL[id];
+  if (!bron) return null;
+  const g = new THREE.Group();
+  const kopie = kloonSkelet(bron.scene);
+  const s = cfg.hoogte / bron.hoogte;
+  kopie.scale.setScalar(s);
+  kopie.position.y = -bron.bodem * s;
+  g.add(kopie);
+  const mixer = new THREE.AnimationMixer(kopie);
+  const acties = {};
+  for (const soort of ['rust', 'lopen', 'rennen', 'springen', 'blij']) {
+    const clip = zoekClip(bron.clips, cfg[soort]);
+    if (clip) acties[soort] = mixer.clipAction(clip);
+  }
+  let huidig = null;
+  const speel = soort => {
+    const a = acties[soort] ?? acties.rust;
+    if (!a || a === huidig) return;
+    a.reset().fadeIn(0.18).play();
+    a.timeScale = soort === 'rust' ? 1 : cfg.snelheid;
+    huidig?.fadeOut(0.18);
+    huidig = a;
+  };
+  speel('rust');
+  let laatste = performance.now();
+  return {
+    groep: g, kopHoogte: cfg.hoogte, model: true,
+    tik(t, loopt, dt) {
+      const nu = performance.now();
+      dt = dt ?? Math.min(0.05, (nu - laatste) / 1000); laatste = nu;
+      speel(loopt ? (loopt === 'snel' ? 'rennen' : 'lopen') : 'rust');
+      mixer.update(dt);
+    },
+    juich() { speel('blij'); },
+  };
+}
 
 const mats = new Map();
 const mat = (kleur, extra = {}) => {
@@ -32,6 +109,19 @@ function ledemaat(geo, m, x, y, z) {
  * @returns {{ groep: THREE.Group, gezicht: THREE.Sprite, tik: (t:number, beweegt:boolean) => void }}
  */
 export function maakFiguur(id, kleur, gezichtTex) {
+  const m = MODEL[id] && maakModelFiguur(id);
+  if (m) {
+    // Foto in een rondje boven het hoofd (de pijl eronder maakt de 3D-weergave).
+    const gezicht = new THREE.Sprite(new THREE.SpriteMaterial({ map: gezichtTex, transparent: true }));
+    gezicht.scale.set(0.46, 0.46, 1);
+    gezicht.position.y = m.kopHoogte + 0.52;
+    m.groep.add(gezicht);
+    const tik = m.tik;
+    m.tik = (t, loopt, dt) => { tik(t, loopt, dt); gezicht.position.y = m.kopHoogte + 0.52 + Math.sin(t * 2.4) * 0.03; };
+    return { ...m, gezicht, gezichtBoven: true };
+  }
+  // Zelfgemaakt (of een model dat niet geladen kon worden): val terug op gans/teddy/robot/kikker.
+  if (!['gans', 'teddy', 'robot', 'kikker', 'theepot', 'paddenstoel'].includes(id)) id = 'teddy';
   const g = new THREE.Group();
   const accent = mat(kleur, { emissive: kleur, emissiveIntensity: 0.15 });
   const gezicht = new THREE.Sprite(new THREE.SpriteMaterial({ map: gezichtTex, transparent: true }));
@@ -159,7 +249,8 @@ export function maakFiguur(id, kleur, gezichtTex) {
   }
 
   g.add(gezicht);
-  return { groep: g, gezicht, tik };
+  return { groep: g, gezicht, tik, kopHoogte: gezicht.position.y + 0.22, gezichtBoven: false };
 }
 
 export const standaardFiguur = index => FIGUREN[index % FIGUREN.length].id;
+export const heeftModel = id => geladen.has(id);

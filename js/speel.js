@@ -6,7 +6,7 @@ import { $, h, avatar, dobbelsteen, leesHash, wacht, REACTIES } from './gedeeld.
 import { BADGES, badgeVan } from './badges.js';
 import { tekenBord } from './bordtekening.js';
 
-const FIGUREN = [['gans', '🪿', 'Gans'], ['teddy', '🧸', 'Teddy'], ['robot', '🤖', 'Robot'], ['kikker', '🐸', 'Kikker'], ['theepot', '🫖', 'Theepot'], ['paddenstoel', '🍄', 'Paddenstoel']];
+const FIGUREN = [['robot', '🤖', 'Robot'], ['panda', '🐼', 'Panda'], ['hondje', '🐕', 'Hondje'], ['alpaca', '🦙', 'Alpaca'], ['kikker', '🐸', 'Kikker'], ['mannetje', '🧒', 'Mannetje'], ['gans', '🪿', 'Gans'], ['teddy', '🧸', 'Teddy']];
 
 const app = $('#app');
 const tabs = $('#tabs');
