@@ -58,10 +58,32 @@ export function maak3D({ bord, modus, profielVan }) {
   const aantal = bord.eind - 1;
   const pad = maakPad(aantal);
   const posities = [pad.start, ...pad.tegels.map(t => t.midden), [832, 600]];   // 2D, voor de zekerheid
-  const kasteelMidden = naarWereld([832, 505]);
-  const plek = posities.map((p, vak) => vak === bord.eind
-    ? new THREE.Vector3(kasteelMidden.x, 0.02, kasteelMidden.z + 0.75)
-    : naarWereld(p, vak === 0 ? 0.02 : 0.17));
+  // Hoogteprofiel: het pad golft over heuveltjes en klimt aan het eind naar het kasteel.
+  const hoogte = vak => vak <= 0 ? 0 : Math.min(2.8,
+    0.1 + 0.55 * (1 + Math.sin(vak * 0.36 - 1.4)) + 0.25 * (1 + Math.sin(vak * 0.13 + 0.5)) + (vak / aantal) * 0.75);
+  const KASTEEL_HOOGTE = 2.0;
+  const kasteelMidden = naarWereld([832, 505], KASTEEL_HOOGTE);
+  const tegelXZ = pad.tegels.map(t => naarWereld(t.midden));
+  /** Hoogte van het landschap op (x, z): heuvelruggen onder het pad en een heuvel onder het kasteel. */
+  const terrein = (x, z) => {
+    let h = 0;
+    for (let i = 0; i < tegelXZ.length; i++) {
+      const d2 = (tegelXZ[i].x - x) ** 2 + (tegelXZ[i].z - z) ** 2;
+      if (d2 > 4) continue;
+      h = Math.max(h, (hoogte(i + 1) - 0.04) * Math.exp(-d2 / (2 * 0.75 * 0.75)));
+    }
+    const dk2 = ((x - kasteelMidden.x) / 1.15) ** 2 + (z - kasteelMidden.z) ** 2;
+    h = Math.max(h, KASTEEL_HOOGTE * Math.exp(-dk2 / (2 * 1.7 * 1.7)));
+    return h;
+  };
+  const plek = posities.map((p, vak) => {
+    if (vak === bord.eind) {
+      const v = new THREE.Vector3(kasteelMidden.x, 0, kasteelMidden.z + 0.75);
+      v.y = terrein(v.x, v.z) + 0.02;
+      return v;
+    }
+    return naarWereld(p, vak === 0 ? 0.02 : hoogte(vak) + 0.17);
+  });
   const richtingCache = plek.map((_, vak) => {
     const a = plek[Math.min(vak, bord.eind - 1)], b = plek[Math.min(vak + 1, bord.eind)];
     const d = new THREE.Vector3(b.x - a.x, 0, b.z - a.z);
@@ -75,12 +97,14 @@ export function maak3D({ bord, modus, profielVan }) {
   };
 
   maakLucht(scene);
-  const natuur = maakGrond(scene, vrijVan);
-  maakKasteel(scene, kasteelMidden);
+  const natuur = maakGrond(scene, vrijVan, terrein);
+  maakKasteel(scene, kasteelMidden.clone().setY(KASTEEL_HOOGTE - 0.24));   // iets in de heuvel, zodat de randen niet zweven
   maakStartBord(scene, plek[0]);
 
   // ---------------- tegels ----------------
   const tegelGeo = new RoundedBoxGeometry(0.98, 0.16, 0.9, 2, 0.06);
+  const sokkelGeo = new THREE.BoxGeometry(0.86, 1, 0.78);
+  const sokkelMat = new THREE.MeshStandardMaterial({ color: '#4a3f7a', roughness: 0.9 });
   const medaillonGeo = new THREE.CircleGeometry(0.42, 40);
   const tegelMeshes = {};
   const figuren = [];   // zwevende kaartjes boven speciale tegels
@@ -92,20 +116,35 @@ export function maak3D({ bord, modus, profielVan }) {
     const zijkant = new THREE.MeshStandardMaterial({ color: k2, roughness: 0.55 });
     const boven = new THREE.MeshStandardMaterial({ color: k1, roughness: 0.5 });
     const mesh = new THREE.Mesh(tegelGeo, [zijkant, zijkant, boven, zijkant, zijkant, zijkant]);
-    mesh.position.set(p.x, 0.08, p.z);
-    mesh.rotation.y = Math.atan2(d.x, d.z);
+    const h = hoogte(tg.vak);
+    const voor = plek[Math.max(1, tg.vak - 1)], na = plek[Math.min(aantal, tg.vak + 1)];
+    const afstandXZ = Math.hypot(na.x - voor.x, na.z - voor.z) || 1;
+    const helling = Math.atan((hoogte(Math.min(aantal, tg.vak + 1)) - hoogte(Math.max(1, tg.vak - 1))) / afstandXZ);
+    const koers = Math.atan2(d.x, d.z);
+    mesh.position.set(p.x, h + 0.08, p.z);
+    mesh.rotation.order = 'YXZ';
+    mesh.rotation.y = koers;
+    mesh.rotation.x = -helling;
     mesh.castShadow = true; mesh.receiveShadow = true;
     scene.add(mesh);
     tegelMeshes[tg.vak] = mesh;
+    if (h > 0.05) {   // stenen sokkel tot op de grond
+      const sokkel = new THREE.Mesh(sokkelGeo, sokkelMat);
+      sokkel.scale.y = h + 0.02;
+      sokkel.position.set(p.x, (h + 0.02) / 2 - 0.02, p.z);
+      sokkel.rotation.y = koers;
+      sokkel.castShadow = true; sokkel.receiveShadow = true;
+      scene.add(sokkel);
+    }
 
     // Rond plaatje bovenop, altijd rechtop voor de overzichtscamera.
     const medMat = new THREE.MeshStandardMaterial({ map: tegelTextuur(tg.vak, [k1, k2], null, t?.emoji), roughness: 0.6,
       polygonOffset: true, polygonOffsetFactor: -2 });
     const med = new THREE.Mesh(medaillonGeo, medMat);
-    med.rotation.x = -Math.PI / 2;
-    med.position.set(p.x, 0.163, p.z);
+    med.rotation.set(-Math.PI / 2, 0, -koers);
+    med.position.set(0, 0.083, 0);
     med.receiveShadow = true;
-    scene.add(med);
+    mesh.add(med);
     if (t?.afbeelding) {
       laadPlaatje(t.afbeelding).then(img => {
         if (!img) return;
@@ -115,9 +154,9 @@ export function maak3D({ bord, modus, profielVan }) {
         const kaart = new THREE.Sprite(new THREE.SpriteMaterial({ map: kaartjeTextuur(img, k2), transparent: true }));
         const groot = ['gans', 'kaart'].includes(t.type) ? 0.42 : 0.66;
         kaart.scale.set(groot, groot, 1);
-        kaart.position.set(p.x, 0.78, p.z);
+        kaart.position.set(p.x, p.y + 0.62, p.z);
         scene.add(kaart);
-        figuren.push({ kaart, basisY: 0.78, fase: tg.vak });
+        figuren.push({ kaart, basisY: p.y + 0.62, fase: tg.vak });
       });
     }
   }
@@ -249,7 +288,7 @@ export function maak3D({ bord, modus, profielVan }) {
   function overzichtStand() {
     const aspect = camera.aspect || 1.6;
     const ver = Math.max(1, 1.62 / aspect);
-    return { pos: new THREE.Vector3(0.35, 13.6 * ver, 8.4 * ver), kijk: new THREE.Vector3(0.35, 0, 0.45), fov: 44 };
+    return { pos: new THREE.Vector3(0.35, 12.2 * ver, 10.2 * ver), kijk: new THREE.Vector3(0.35, 0.8, 0.2), fov: 44 };
   }
   function zetDoel({ pos, kijk, fov = 50, rol = 0 }, duur) {
     cam.doelPos.copy(pos); cam.doelKijk.copy(kijk); cam.doelFov = fov; cam.doelRol = rol;
@@ -550,8 +589,8 @@ export function maak3D({ bord, modus, profielVan }) {
       p.groep.scale.setScalar(Math.max(0.001, p.schaal));
       p.ring.scale.setScalar(1 + Math.sin(t * 5) * 0.08);
       p.thee.position.y = 1.2 + Math.sin(t * 2.5) * 0.05;
-      p.schaduw.position.set(p.groep.position.x, 0.17, p.groep.position.z);
-      const hoog = p.groep.position.y - 0.17;
+      p.schaduw.position.set(p.groep.position.x, p.doel.y + 0.005, p.groep.position.z);
+      const hoog = Math.max(0, p.groep.position.y - p.doel.y);
       p.schaduw.material.opacity = Math.max(0.15, 0.85 - hoog * 0.25);
       p.schaduw.scale.setScalar(1 + hoog * 0.15);
     }

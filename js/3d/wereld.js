@@ -43,17 +43,30 @@ export function maakLucht(scene) {
   return { sterren };
 }
 
-export function maakGrond(scene, vrijVan) {
+export function maakGrond(scene, vrijVan, terrein = () => 0) {
   // Grote ronde wei
   const grond = new THREE.Mesh(new THREE.CircleGeometry(40, 64), new THREE.MeshStandardMaterial({ color: '#1d4a5c', roughness: 0.95 }));
   grond.rotation.x = -Math.PI / 2;
   grond.receiveShadow = true;
   scene.add(grond);
-  // Een donkerder 'eiland' onder het bord
-  const eiland = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshStandardMaterial({ color: '#2a6b5e', roughness: 1 }));
-  eiland.scale.set(9.6, 6.4, 1);
-  eiland.rotation.x = -Math.PI / 2;
-  eiland.position.y = 0.005;
+  // Heuvelachtig eiland onder het bord (hoogte volgt het pad en het kasteel)
+  const geo = new THREE.PlaneGeometry(26, 18, 156, 108);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, kleuren = [];
+  const laag = new THREE.Color('#24605a'), hoog = new THREE.Color('#4f9a63'), rand = new THREE.Color('#1d4a5c');
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) + 0.3, z = pos.getZ(i) + 0.3;
+    const ellips = (x / 10.2) ** 2 + (z / 6.9) ** 2;
+    const randje = Math.max(0, Math.min(1, (1.15 - ellips) * 4));
+    const golf = 0.06 * Math.sin(x * 1.3) * Math.cos(z * 1.1);
+    const h = (terrein(x, z) + golf + 0.04) * randje;
+    pos.setXYZ(i, x, h, z);
+    const k = laag.clone().lerp(hoog, Math.min(1, h / 2)).lerp(rand, 1 - randje);
+    kleuren.push(k.r, k.g, k.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(kleuren, 3));
+  geo.computeVertexNormals();
+  const eiland = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
   eiland.receiveShadow = true;
   scene.add(eiland);
 
@@ -74,7 +87,7 @@ export function maakGrond(scene, vrijVan) {
     const kruin = new THREE.Mesh(boomGeo, boomKleuren[geplaatst % 4]); kruin.position.y = 0.95;
     const kruin2 = new THREE.Mesh(boomGeo, boomKleuren[(geplaatst + 1) % 4]); kruin2.position.y = 1.45; kruin2.scale.setScalar(0.72);
     [stam, kruin, kruin2].forEach(m => { m.castShadow = true; boom.add(m); });
-    boom.position.set(x, 0, z);
+    boom.position.set(x, terrein(x, z), z);
     boom.scale.setScalar(s);
     boom.rotation.y = r() * 6;
     scene.add(boom);
@@ -90,9 +103,10 @@ export function maakGrond(scene, vrijVan) {
     const x = Math.cos(a) * 9.4, z = Math.sin(a) * 6.3;
     if (!vrijVan(x, z, 0.9)) continue;
     const paal = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.1, 6), paalMat);
-    paal.position.set(x, 0.55, z);
+    const grondH = terrein(x, z);
+    paal.position.set(x, grondH + 0.55, z);
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), lampMat);
-    lamp.position.set(x, 1.15, z);
+    lamp.position.set(x, grondH + 1.15, z);
     const gloed = new THREE.Sprite(new THREE.SpriteMaterial({ map: vlekTextuur('rgba(255,200,120,0.7)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     gloed.scale.set(1.1, 1.1, 1); gloed.position.copy(lamp.position);
     scene.add(paal, lamp, gloed);
@@ -177,13 +191,13 @@ export function maakKasteel(scene, midden) {
   scene.add(g);
 
   const licht = new THREE.PointLight('#ffb6e1', 14, 9, 1.6);
-  licht.position.set(midden.x, 2.2, midden.z + 1.5);
+  licht.position.set(midden.x, midden.y + 2.2, midden.z + 1.5);
   scene.add(licht);
 
   // Bordje
   const bord = new THREE.Sprite(new THREE.SpriteMaterial({ map: bordjeTextuur('63 · Het kasteel', { breed: 800, hoog: 160 }), transparent: true }));
   bord.scale.set(2.5, 0.5, 1);
-  bord.position.set(midden.x, 0.35, midden.z + 1.15);
+  bord.position.set(midden.x, midden.y + 0.3, midden.z + 1.15);
   scene.add(bord);
   return g;
 }
