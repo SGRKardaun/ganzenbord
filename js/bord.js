@@ -26,7 +26,9 @@ let bezig = false;
 let animatieSpeler = null;     // wiens beurt er nu op het scherm wordt afgespeeld
 const actieveSpeler = () => (bezig && animatieSpeler) || staat.spelers[staat.beurt];
 const weergave = {};               // speler-id -> vak dat nu op het scherm staat
-const cameraKeuze = () => staat.camera ?? (lichteModus() ? 'vast' : 'mee');
+const IS_3D = typeof window.__gzMaakWeergave === 'function';
+let view = null;     // de 3D-weergave (alleen op bord3d.html)
+const cameraKeuze = () => staat.camera ?? (lichteModus() && !IS_3D ? 'vast' : 'mee');
 
 function nieuweStaat() {
   return { fase: 'lobby', modus: 'normaal', bordId: 'disney', spelers: [], beurt: 0, ronde: 1, log: [], winnaar: null };
@@ -120,6 +122,7 @@ async function verbind() {
 function toonReactie(id, emoji) {
   const speler = staat.spelers.find(s => s.id === id);
   if (staat.fase !== 'lobby' && fx) {
+    if (fx.reactie) return fx.reactie(id, emoji);
     const [x, y] = fx.pos(id);
     fx.deeltje(emoji, [x + (Math.random() * 3 - 1.5), y - 3], 'reactie', 2600);
     return;
@@ -231,12 +234,15 @@ function qrSvg(tekst) {
 }
 
 function renderLobby() {
+  if (view) { view.stop(); view = null; fx = null; cam = null; }
   app.dataset.scherm = 'lobby';
   const spelers = staat.spelers;
   app.replaceChildren(h('div', { class: 'lobby' },
     h('header', { class: 'lobby-kop' },
       h('div', { class: 'logo' }, '🏰'),
       h('div', {}, h('h1', {}, bord.naam), h('p', {}, bord.ondertitel)),
+      h('a', { class: 'knop zacht wissel-knop', href: IS_3D ? 'bord.html' : 'bord3d.html',
+        title: IS_3D ? 'Lichte 2D-versie, voor trage schermen' : 'Bord in 3D (voor tablet, laptop of pc)' }, IS_3D ? '⚡ 2D-bord' : '🧊 3D-bord'),
       h('button', { class: 'knop zacht eregalerij-knop', onclick: toonEregalerij }, '🏆 Eregalerij')),
 
     h('section', { class: 'kaart qr-kaart' },
@@ -266,7 +272,7 @@ function renderLobby() {
         [['mee', 'Beweegt mee'], ['vast', 'Vast']].map(([id, label]) => h('button', {
           class: 'keuze-knop' + (cameraKeuze() === id ? ' gekozen' : ''),
           onclick: () => { staat.camera = id; bewaar(); render(); } }, label))),
-      h('div', { class: 'camera-keuze' }, h('span', {}, '⚡ Lichte modus'),
+      !IS_3D && h('div', { class: 'camera-keuze' }, h('span', {}, '⚡ Lichte modus'),
         [[true, 'Aan'], [false, 'Uit']].map(([aan, label]) => h('button', {
           class: 'keuze-knop' + (lichteModus() === aan ? ' gekozen' : ''),
           onclick: () => { zetLichteModus(aan); delete app.dataset.scherm; render(); } }, label)),
@@ -378,6 +384,13 @@ let posities = [];   // vak -> [x, y] in viewBox-eenheden
 let fx = null;       // animaties voor speciale tegels
 let cam = null;      // camera die meebeweegt tijdens een beurt
 function bouwBord() {
+  if (IS_3D) {
+    view?.stop();
+    view = window.__gzMaakWeergave({ bord, modus: staat.modus, profielVan: id => profielen.get(id) });
+    posities = view.posities;
+    fx = view.fx;
+    return view.element;
+  }
   const { element, posities: p } = tekenBord(bord, staat.modus, { licht: lichteModus() });
   posities = p;
   element.append(h('div', { class: 'pionnen' }));
@@ -391,7 +404,7 @@ function renderSpel() {
     app.dataset.modus = staat.modus;
     const wrap = h('div', { class: 'bord-wrap' }, bouwBord());
     app.replaceChildren(h('div', { class: 'spel' }, wrap, h('aside', { class: 'zijbalk' })));
-    cam = maakCamera(wrap, $('.bord', wrap), vak => posities[vak] ?? posities[0]);
+    cam = view ? view.cam : maakCamera(wrap, $('.bord', wrap), vak => posities[vak] ?? posities[0]);
     cam.aan = cameraKeuze() === 'mee';
     for (const s of staat.spelers) weergave[s.id] ??= s.pos;
   }
@@ -403,6 +416,7 @@ function renderSpel() {
 
 /** Bord zo groot mogelijk maken met de juiste verhouding (werkt ook in oude tv-browsers). */
 function pasBordAan() {
+  if (view) return view.pasAan();
   const wrap = $('.bord-wrap', app), el = $('.bord', app);
   if (!wrap || !el) return;
   const r = wrap.getBoundingClientRect();
@@ -413,6 +427,8 @@ function pasBordAan() {
 window.addEventListener('resize', () => { pasBordAan(); cam?.herstel(); });
 
 function plaatsPionnen() {
+  if (view) return view.plaatsPionnen({ spelers: staat.spelers, weergave, actief: staat.fase === 'spel' ? actieveSpeler()?.id : null,
+    bezig, animatieSpeler: animatieSpeler?.id });
   const laag = $('.pionnen', app);
   if (!laag) return;
   const groepen = {};
@@ -651,6 +667,7 @@ function stijlVoor(e) {
 }
 
 function lichtOp(vak) {
+  if (view) return view.lichtOp(vak);
   const el = $(`.tegel[data-vak="${vak}"]`, app);
   if (!el) return;
   el.classList.remove('licht-op'); void el.getBBox(); el.classList.add('licht-op');
@@ -720,7 +737,8 @@ if (staat.fase === 'einde' && !staat.opgeslagen) setTimeout(slaResultaatOp, 1000
     zet(i, vak) { staat.spelers[i].pos = vak; weergave[staat.spelers[i].id] = vak; staat.beurt = i; bewaar(); render(); },
     gooi: ogen => doeBeurt(ogen),
   };
-  document.body.classList.toggle('licht', lichteModus());
+  document.body.classList.toggle('licht', lichteModus() && !IS_3D);
+  document.body.classList.toggle('is-3d', IS_3D);
   window.__gzGestart = true;
   opstarten();
 })();

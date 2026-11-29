@@ -2,7 +2,7 @@
 
 Multiplayer ganzenbord voor het hele gezin: de tv of tablet is het speelbord en de telefoons zijn de toverstaf.
 
-- **Bord:** open `bord.html` op het grote scherm.
+- **Bord:** open `bord3d.html` (3D, voor tablet/laptop/pc) of `bord.html` (2D, licht genoeg voor de browser van een smart-tv).
 - **Spelers:** scannen de QR-code op het bord, kiezen of maken een profiel (met foto) en schudden hun telefoon om te gooien.
 - **Speelduur:** Kort (2 dobbelstenen), Normaal (1 dobbelsteen) of Lang (1 dobbelsteen + toverkaarten).
 

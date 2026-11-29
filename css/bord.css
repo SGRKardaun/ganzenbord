@@ -284,3 +284,10 @@ body.licht .banner { box-shadow: none; }
 body.licht .confetti i:nth-child(3n), body.licht .confetti i:nth-child(3n+1) { display: none; }
 body.licht .qr { box-shadow: none; }
 body.licht .modus.gekozen { box-shadow: none; }
+
+/* ---------------- 3D-bord ---------------- */
+.bord.bord-3d { position: relative; border-radius: 3vw; overflow: hidden; box-shadow: 0 30px 80px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .12); }
+.bord.bord-3d canvas { display: block; }
+.is-3d .bord-wrap { place-items: stretch; }
+.lobby-kop .wissel-knop { margin-left: auto; text-decoration: none; font-size: 1.1rem; padding: 12px 20px; }
+.lobby-kop .wissel-knop + .eregalerij-knop { margin-left: 0; }

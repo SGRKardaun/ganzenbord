@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ganzenbord · 3D-bord</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏰</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/dist/bord.css">
+  <script>
+    // Noodmelding (gewone oude JavaScript): als het spel echt niet start, laat zien waarom.
+    // Verdwijnt vanzelf zodra het spel alsnog start (trage tv's).
+    (function () {
+      var fouten = [], melding = null, start = Date.now();
+      window.addEventListener('error', function (e) {
+        var bron = e.filename ? e.filename.split('/').pop() : 'extern script';
+        fouten.push((e.message || 'fout') + ' (' + bron + (e.lineno ? ':' + e.lineno : '') + ')');
+      });
+      window.addEventListener('unhandledrejection', function (e) { fouten.push('Promise: ' + (e.reason && e.reason.message || e.reason)); });
+      var kijk = setInterval(function () {
+        if (window.__gzGestart) {
+          if (melding) melding.parentNode.removeChild(melding);
+          clearInterval(kijk);
+          return;
+        }
+        if (!melding && Date.now() - start > 25000) {
+          melding = document.createElement('div');
+          melding.setAttribute('style', 'position:fixed;left:5%;right:5%;top:10%;z-index:999;background:#1d1150;color:#fff;border:3px solid #ffd166;border-radius:20px;padding:24px;font:18px/1.5 sans-serif');
+          melding.innerHTML = '<h2 style="margin:0 0 8px;color:#ffd166">Het spel kon niet starten op dit apparaat</h2>' +
+            '<p style="margin:0 0 8px">Maak een foto van deze melding en stuur hem door.</p>' +
+            '<p style="margin:0 0 8px;font-size:15px;word-break:break-all"><b>Browser:</b> ' + navigator.userAgent + '</p>' +
+            '<p style="margin:0;font-size:15px;word-break:break-all"><b>Fouten:</b> ' + (fouten.join(' | ') || 'geen meldingen') + '</p>';
+          document.body.appendChild(melding);
+        }
+      }, 1000);
+    })();
+  </script>
+</head>
+<body class="tv">
+  <div class="sterren"></div>
+  <main id="app"></main>
+  <div id="banner" class="banner" hidden></div>
+  <script src="js/dist/bord3d.js"></script>
+</body>
+</html>

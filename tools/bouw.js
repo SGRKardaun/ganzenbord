@@ -11,7 +11,7 @@ const DOEL = ['chrome68', 'firefox78'];   // telefoons zijn modern; Safari laten
 (async () => {
   await esbuild.build({
     absWorkingDir: ROOT,
-    entryPoints: { bord: 'js/bord.js', speel: 'js/speel.js' },
+    entryPoints: { bord: 'js/bord.js', bord3d: 'js/bord3d.js', speel: 'js/speel.js' },
     outdir: 'js/dist',
     bundle: true,
     format: 'iife',
