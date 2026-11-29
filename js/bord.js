@@ -627,6 +627,7 @@ async function speelAf(lijst) {
         stijl = null;
         break;
       case 'effect':
+        await wachtOpBanner();
         kanaal?.stuur('gebeurtenis', { speler: e.speler, emoji: e.emoji, tekst: e.tekst, slecht: e.slecht });
         logRegel(e.tekst);
         lichtOp(weergave[e.speler]);
@@ -643,13 +644,15 @@ async function speelAf(lijst) {
       case 'kaart':
         kanaal?.stuur('gebeurtenis', { speler: e.speler, emoji: e.emoji, tekst: e.tekst });
         logRegel(e.tekst);
-        geluid.toverij();
-        toonBanner(e.emoji, 'Toverkaart', e.tekst, 3000, 'kaart-banner', e.afbeelding);
+        await wachtOpBanner();
+        await toonKaart(e);
+        toonBanner(e.emoji, 'Toverkaart', e.tekst, 2600, 'kaart-banner', e.afbeelding);
         fx.regen('✨', fx.pos(e.speler), 8);
         stijl = 'magie';
-        await wacht(2000);
+        await wacht(700);
         break;
       case 'melding':
+        await wachtOpBanner();
         logRegel(e.tekst);
         renderZijbalk();
         await toonBanner('⏳', '', e.tekst, 1300, 'klein-banner');
@@ -685,9 +688,52 @@ function lichtOp(vak) {
   el.classList.remove('licht-op'); void el.getBBox(); el.classList.add('licht-op');
 }
 
-let bannerNr = 0;
+let bannerNr = 0, bannerSinds = 0;
+const MIN_BANNER = 1800;   // een melding blijft minstens zo lang staan voordat de volgende komt
+async function wachtOpBanner() {
+  const b = $('#banner');
+  if (!b || b.hidden) return;
+  const rest = MIN_BANNER - (Date.now() - bannerSinds);
+  if (rest > 0) await wacht(rest);
+}
+
+/** Grote toverkaart die midden in beeld verschijnt, omdraait en daarna wegvliegt. */
+async function toonKaart(e) {
+  const speler = staat.spelers.find(s => s.id === e.speler);
+  const voorkant = h('div', { class: 'tk-kant tk-voor' },
+    h('div', { class: 'tk-plaatje' }, e.emoji ?? '✨'),
+    h('h2', {}, 'Toverkaart'),
+    h('p', {}, e.tekst));
+  if (e.afbeelding) {
+    const img = h('img', { src: e.afbeelding, alt: '' });
+    img.onload = () => $('.tk-plaatje', voorkant)?.replaceChildren(img);
+  }
+  const achterkant = h('div', { class: 'tk-kant tk-achter' },
+    h('div', { class: 'tk-fee' }, h('img', { src: 'plaatjes/disney/tinkelbel.webp', alt: '', onerror: ev => ev.target.replaceWith('🧚') })),
+    h('strong', {}, '✨ Toverkaart ✨'),
+    speler && h('div', { class: 'tk-voor-wie' }, avatar(profielen.get(speler.id), speler.kleur, 's'), h('span', {}, `voor ${speler.naam}`)));
+  const kaart = h('div', { class: 'tk-kaart' }, achterkant, voorkant);
+  const laag = h('div', { class: 'toverkaart' }, h('div', { class: 'tk-glans' }), kaart);
+  document.body.append(laag);
+  geluid.woesj();
+  await wacht(700);                                   // kaart verschijnt
+  kaart.classList.add('tk-trillen');
+  geluid.bubbels();
+  await wacht(900);                                   // gloeit en trilt
+  kaart.classList.remove('tk-trillen');
+  kaart.classList.add('tk-om');
+  geluid.toverij();
+  await wacht(800);                                   // draait om
+  laag.classList.add('tk-sterren');
+  await wacht(2600);                                  // even lezen
+  laag.classList.add('tk-weg');
+  await wacht(550);
+  laag.remove();
+}
+
 async function toonBanner(emoji, titel, tekst, duur, extraKlasse = '', afbeelding = null) {
   const nr = ++bannerNr;
+  bannerSinds = Date.now();
   const b = $('#banner');
   b.hidden = true;
   void b.offsetWidth;
