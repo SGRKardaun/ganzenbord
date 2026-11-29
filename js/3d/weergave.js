@@ -2,10 +2,10 @@
 // (fx, cam, plaatsPionnen, pasAan), zodat bord.js niet hoeft te weten welke versie draait.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { maakPad } from '../pad.js';
 import { tegelOp } from '../regels.js';
 import { geluid, wacht } from '../gedeeld.js';
-import { naarWereld, maakLucht, maakGrond, maakKasteel, maakStartBord } from './wereld.js';
+import { maakLucht, maakLandschap, maakKasteel, maakStartBord } from './wereld.js';
+import { maakRoute } from './route.js';
 import { laadPlaatje, tegelTextuur, emojiTextuur, kaartjeTextuur, avatarTextuur, vlekTextuur } from './texturen.js';
 
 const KLEUR = {
@@ -42,64 +42,32 @@ export function maak3D({ bord, modus, profielVan }) {
   element.append(donker, snel);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog('#3a2272', 24, 70);
+  scene.fog = new THREE.Fog('#3a2272', 30, 95);
   const camera = new THREE.PerspectiveCamera(45, 1.6, 0.1, 200);
 
   scene.add(new THREE.HemisphereLight('#a9a3ff', '#1b2f4a', 1.1));
   const maanlicht = new THREE.DirectionalLight('#dfe4ff', 1.6);
-  maanlicht.position.set(-7, 12, 6);
+  maanlicht.position.set(-18, 30, 14);
   maanlicht.castShadow = true;
-  maanlicht.shadow.mapSize.set(2048, 2048);
-  Object.assign(maanlicht.shadow.camera, { left: -11, right: 11, top: 9, bottom: -9, near: 1, far: 40 });
+  maanlicht.shadow.mapSize.set(4096, 4096);
+  Object.assign(maanlicht.shadow.camera, { left: -26, right: 26, top: 22, bottom: -22, near: 1, far: 90 });
   maanlicht.shadow.bias = -0.0008;
   scene.add(maanlicht);
 
-  // ---------------- pad en posities ----------------
+  // ---------------- route en posities ----------------
   const aantal = bord.eind - 1;
-  const pad = maakPad(aantal);
-  const posities = [pad.start, ...pad.tegels.map(t => t.midden), [832, 600]];   // 2D, voor de zekerheid
-  // Hoogteprofiel: het pad golft over heuveltjes en klimt aan het eind naar het kasteel.
-  const hoogte = vak => vak <= 0 ? 0 : Math.min(2.8,
-    0.1 + 0.55 * (1 + Math.sin(vak * 0.36 - 1.4)) + 0.25 * (1 + Math.sin(vak * 0.13 + 0.5)) + (vak / aantal) * 0.75);
-  const KASTEEL_HOOGTE = 2.0;
-  const kasteelMidden = naarWereld([832, 505], KASTEEL_HOOGTE);
-  const tegelXZ = pad.tegels.map(t => naarWereld(t.midden));
-  /** Hoogte van het landschap op (x, z): heuvelruggen onder het pad en een heuvel onder het kasteel. */
-  const terrein = (x, z) => {
-    let h = 0;
-    for (let i = 0; i < tegelXZ.length; i++) {
-      const d2 = (tegelXZ[i].x - x) ** 2 + (tegelXZ[i].z - z) ** 2;
-      if (d2 > 4) continue;
-      h = Math.max(h, (hoogte(i + 1) - 0.04) * Math.exp(-d2 / (2 * 0.75 * 0.75)));
-    }
-    const dk2 = ((x - kasteelMidden.x) / 1.15) ** 2 + (z - kasteelMidden.z) ** 2;
-    h = Math.max(h, KASTEEL_HOOGTE * Math.exp(-dk2 / (2 * 1.7 * 1.7)));
-    return h;
-  };
-  const plek = posities.map((p, vak) => {
-    if (vak === bord.eind) {
-      const v = new THREE.Vector3(kasteelMidden.x, 0, kasteelMidden.z + 0.75);
-      v.y = terrein(v.x, v.z) + 0.02;
-      return v;
-    }
-    return naarWereld(p, vak === 0 ? 0.02 : hoogte(vak) + 0.17);
-  });
-  const richtingCache = plek.map((_, vak) => {
-    const a = plek[Math.min(vak, bord.eind - 1)], b = plek[Math.min(vak + 1, bord.eind)];
-    const d = new THREE.Vector3(b.x - a.x, 0, b.z - a.z);
-    return d.lengthSq() > 1e-6 ? d.normalize() : new THREE.Vector3(0, 0, -1);
-  });
-  const richting = vak => richtingCache[Math.max(0, Math.min(vak, bord.eind))];
-
-  const vrijVan = (x, z, marge) => {
-    if (Math.abs(x - kasteelMidden.x) < 3.4 && Math.abs(z - kasteelMidden.z) < 2.2) return false;
-    return plek.every(p => (p.x - x) ** 2 + (p.z - z) ** 2 > marge * marge);
-  };
+  const route = maakRoute(aantal);
+  const plek = route.plek;
+  const richting = vak => route.richting[Math.max(0, Math.min(vak, bord.eind))];
+  const posities = plek.map(p => [p.x * 100 + 800, p.z * 100 + 505]);   // 2D-schatting, alleen voor de volledigheid
+  const tegelHoogte = vak => plek[vak].y - 0.17;
 
   maakLucht(scene);
-  const natuur = maakGrond(scene, vrijVan, terrein);
-  maakKasteel(scene, kasteelMidden.clone().setY(KASTEEL_HOOGTE - 0.24));   // iets in de heuvel, zodat de randen niet zweven
-  maakStartBord(scene, plek[0]);
+  const natuur = maakLandschap(scene, route);
+  const kasteelPlek = route.kasteel.clone();
+  kasteelPlek.y = route.basis(kasteelPlek.x, kasteelPlek.z) - 0.1;
+  const kasteel = maakKasteel(scene, kasteelPlek, plek[bord.eind]);
+  maakStartBord(scene, plek[0], richting(0));
 
   // ---------------- tegels ----------------
   const tegelGeo = new RoundedBoxGeometry(0.98, 0.16, 0.9, 2, 0.06);
@@ -108,7 +76,8 @@ export function maak3D({ bord, modus, profielVan }) {
   const medaillonGeo = new THREE.CircleGeometry(0.42, 40);
   const tegelMeshes = {};
   const figuren = [];   // zwevende kaartjes boven speciale tegels
-  for (const tg of pad.tegels) {
+  for (let vakNr = 1; vakNr <= aantal; vakNr++) {
+    const tg = { vak: vakNr };
     const t = tegelOp(bord, tg.vak, modus);
     const soort = t ? (t.dood ? 'dood' : t.type) : 'gewoon';
     const [k1, k2] = KLEUR[soort] ?? KLEUR.gewoon;
@@ -116,10 +85,10 @@ export function maak3D({ bord, modus, profielVan }) {
     const zijkant = new THREE.MeshStandardMaterial({ color: k2, roughness: 0.55 });
     const boven = new THREE.MeshStandardMaterial({ color: k1, roughness: 0.5 });
     const mesh = new THREE.Mesh(tegelGeo, [zijkant, zijkant, boven, zijkant, zijkant, zijkant]);
-    const h = hoogte(tg.vak);
+    const h = tegelHoogte(tg.vak);
     const voor = plek[Math.max(1, tg.vak - 1)], na = plek[Math.min(aantal, tg.vak + 1)];
     const afstandXZ = Math.hypot(na.x - voor.x, na.z - voor.z) || 1;
-    const helling = Math.atan((hoogte(Math.min(aantal, tg.vak + 1)) - hoogte(Math.max(1, tg.vak - 1))) / afstandXZ);
+    const helling = Math.atan((tegelHoogte(Math.min(aantal, tg.vak + 1)) - tegelHoogte(Math.max(1, tg.vak - 1))) / afstandXZ);
     const koers = Math.atan2(d.x, d.z);
     mesh.position.set(p.x, h + 0.08, p.z);
     mesh.rotation.order = 'YXZ';
@@ -128,10 +97,12 @@ export function maak3D({ bord, modus, profielVan }) {
     mesh.castShadow = true; mesh.receiveShadow = true;
     scene.add(mesh);
     tegelMeshes[tg.vak] = mesh;
-    if (h > 0.05) {   // stenen sokkel tot op de grond
+    const grond = Math.min(route.terrein(p.x, p.z), h);
+    if (h - grond > 0.08) {   // pijler tot op de grond of in het water (brug)
+      const bodem = Math.min(grond, h) - 0.6;
       const sokkel = new THREE.Mesh(sokkelGeo, sokkelMat);
-      sokkel.scale.y = h + 0.02;
-      sokkel.position.set(p.x, (h + 0.02) / 2 - 0.02, p.z);
+      sokkel.scale.set(0.55, h - bodem, 0.55);
+      sokkel.position.set(p.x, (h + bodem) / 2, p.z);
       sokkel.rotation.y = koers;
       sokkel.castShadow = true; sokkel.receiveShadow = true;
       scene.add(sokkel);
@@ -286,9 +257,22 @@ export function maak3D({ bord, modus, profielVan }) {
     fov: 45, doelFov: 45, rol: 0, doelRol: 0, tau: 0.4, schud: 0,
   };
   function overzichtStand() {
+    // Kader rond alle pionnen (minimaal een stuk van ~12 eenheden), anders rond het hele pad.
+    const punten = pionnen.size ? [...pionnen.values()].map(p => p.doel) : plek;
+    const box = new THREE.Box3().setFromPoints(punten.length ? punten : plek);
+    const midden = box.getCenter(new THREE.Vector3());
+    const maat = box.getSize(new THREE.Vector3());
     const aspect = camera.aspect || 1.6;
-    const ver = Math.max(1, 1.62 / aspect);
-    return { pos: new THREE.Vector3(0.35, 12.2 * ver, 10.2 * ver), kijk: new THREE.Vector3(0.35, 0.8, 0.2), fov: 44 };
+    const breed = Math.max(maat.x + 6, 12), diep = Math.max(maat.z + 6, 8);
+    const afstand = Math.max(breed / aspect, diep) * 1.05;
+    return { pos: new THREE.Vector3(midden.x, midden.y + afstand * 0.95, midden.z + afstand * 0.75),
+             kijk: midden.clone(), fov: 45 };
+  }
+  function wereldStand() {
+    const box = new THREE.Box3().setFromPoints(plek);
+    const midden = box.getCenter(new THREE.Vector3()), maat = box.getSize(new THREE.Vector3());
+    const afstand = Math.max(maat.x / (camera.aspect || 1.6), maat.z) * 1.05;
+    return { pos: new THREE.Vector3(midden.x, midden.y + afstand * 0.95, midden.z + afstand * 0.8), kijk: midden, fov: 45 };
   }
   function zetDoel({ pos, kijk, fov = 50, rol = 0 }, duur) {
     cam.doelPos.copy(pos); cam.doelKijk.copy(kijk); cam.doelFov = fov; cam.doelRol = rol;
@@ -550,7 +534,7 @@ export function maak3D({ bord, modus, profielVan }) {
   }
 
   // ---------------- lus ----------------
-  const start = overzichtStand();
+  const start = wereldStand();
   cam.pos.copy(start.pos); cam.kijk.copy(start.kijk);
   zetDoel(start, 0);
   let vorige = performance.now(), actief = true, frame = 0;
@@ -607,7 +591,8 @@ export function maak3D({ bord, modus, profielVan }) {
     for (const f of figuren) {
       f.kaart.position.y = f.basisY + Math.sin(t * 1.6 + f.fase) * 0.08;
     }
-    natuur.tik(t);
+    natuur.tik(t, dt);
+    kasteel.tik(t);
 
     // camera
     const k = 1 - Math.exp(-dt / cam.tau);
