@@ -107,7 +107,7 @@ export function speelBeurt(staat, bord, ogen) {
   };
 
   const zegt = (tegel, extra = {}) =>
-    ev.push({ t: 'effect', speler: speler.id, emoji: tegel.emoji, naam: tegel.naam,
+    ev.push({ t: 'effect', speler: speler.id, emoji: tegel.emoji, naam: tegel.naam, afbeelding: tegel.afbeelding,
               type: tegel.type, slecht: ['terug', 'herberg', 'vast'].includes(tegel.type) || !!tegel.dood || (tegel.naar ?? 99) < speler.pos,
               tekst: vul(tegel.tekst ?? '', { worp, naam: speler.naam, ...tegel, ...extra }) });
 
@@ -174,7 +174,7 @@ export function speelBeurt(staat, bord, ogen) {
         speler.stats.kaarten++;
         zegt(tegel);
         const kaart = bord.kaarten[Math.floor(Math.random() * bord.kaarten.length)];
-        ev.push({ t: 'kaart', speler: speler.id, emoji: kaart.emoji, tekst: kaart.tekst });
+        ev.push({ t: 'kaart', speler: speler.id, emoji: kaart.emoji, tekst: kaart.tekst, afbeelding: kaart.afbeelding });
         if (kaart.soort === 'stappen') {
           const r = loop(pos, kaart.n);
           return landOp(r.pos, Math.sign(kaart.n), diepte + 1);

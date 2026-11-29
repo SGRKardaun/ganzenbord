@@ -4,9 +4,9 @@ import { maakBackend } from './backend.js';
 import { MODI, MAX_SPELERS, laadBord, tegelOp, nieuweSpeler, startSpel, speelBeurt,
          gooiDobbelstenen, eindstand, schatDuur } from './regels.js';
 import { $, h, avatar, dobbelsteen, geluid, wacht } from './gedeeld.js';
+import { tekenBord } from './bordtekening.js';
 
 const app = $('#app');
-const COLS = 11, ROWS = 6;
 
 const backend = await maakBackend();
 const bord = laadBord(await (await fetch('borden/disney.json')).json());
@@ -22,20 +22,6 @@ let bezig = false;
 let animatieSpeler = null;     // wiens beurt er nu op het scherm wordt afgespeeld
 const actieveSpeler = () => (bezig && animatieSpeler) || staat.spelers[staat.beurt];
 const weergave = {};               // speler-id -> vak dat nu op het scherm staat
-const pad = spiraal(COLS, ROWS, bord.eind + 1);
-// Het kasteel (laatste vak) mag de lege vakjes in het midden opvullen.
-const finishKol = (() => {
-  const [ec, er] = pad[bord.eind];
-  const bezet = new Set(pad.map(([c, r]) => `${c},${r}`));
-  const vrij = [];
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (!bezet.has(`${c},${r}`)) vrij.push([c, r]);
-  if (!vrij.every(([, r]) => r === er)) return [ec, ec];
-  const cs = [ec, ...vrij.map(([c]) => c)];
-  const min = Math.min(...cs), max = Math.max(...cs);
-  return max - min + 1 === cs.length ? [min, max] : [ec, ec];
-})();
-pad[bord.eind] = [(finishKol[0] + finishKol[1]) / 2, pad[bord.eind][1]];
-
 function nieuweStaat() {
   return { fase: 'lobby', modus: 'normaal', bordId: bord.id, spelers: [], beurt: 0, ronde: 1, log: [], winnaar: null };
 }
@@ -44,20 +30,6 @@ function maakKamercode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), b => t[b % t.length]).join('');
 }
 function bewaar() { localStorage.setItem('gz-staat', JSON.stringify(staat)); }
-
-/** Kronkelend pad van buiten naar binnen, tegen de klok in, start linksonder. */
-function spiraal(cols, rows, n) {
-  const uit = [];
-  let l = 0, r = cols - 1, t = 0, b = rows - 1;
-  while (uit.length < n && l <= r && t <= b) {
-    for (let c = l; c <= r; c++) uit.push([c, b]);
-    for (let y = b - 1; y >= t; y--) uit.push([r, y]);
-    if (t < b) for (let c = r - 1; c >= l; c--) uit.push([c, t]);
-    if (l < r) for (let y = t + 1; y <= b - 1; y++) uit.push([l, y]);
-    l++; r--; t++; b--;
-  }
-  return uit.slice(0, n);
-}
 
 // ---------------------------------------------------------------- opstarten
 async function opstarten() {
@@ -261,20 +233,12 @@ function naarLobby(zelfdeSpelers) {
 }
 
 // ---------- het speelbord ----------
+let posities = [];   // vak -> [x, y] in viewBox-eenheden
 function bouwBord() {
-  const veld = h('div', { class: 'bord', style: { '--cols': COLS, '--rows': ROWS } });
-  pad.forEach(([c, r], vak) => {
-    const t = vak === 0 ? { type: 'start', ...bord.start } : tegelOp(bord, vak, staat.modus);
-    const kolom = vak === bord.eind ? `${finishKol[0] + 1} / ${finishKol[1] + 2}` : c + 1;
-    const el = h('div', { class: `vak ${t ? 'type-' + t.type : 'gewoon'} kleur${vak % 4}`, style: { gridColumn: kolom, gridRow: r + 1 }, 'data-vak': vak },
-      h('span', { class: 'nr' }, vak),
-      t && h('span', { class: 'emoji' }, t.emoji),
-      t && h('span', { class: 'naam' }, t.naam));
-    if (t?.afbeelding) el.style.setProperty('--plaatje', `url(${t.afbeelding})`);
-    veld.append(el);
-  });
-  veld.append(h('div', { class: 'pionnen' }));
-  return veld;
+  const { element, posities: p } = tekenBord(bord, staat.modus);
+  posities = p;
+  element.append(h('div', { class: 'pionnen' }));
+  return element;
 }
 
 function renderSpel() {
@@ -307,14 +271,14 @@ function plaatsPionnen() {
     const vak = weergave[s.id] ?? s.pos;
     const groep = groepen[vak];
     const i = groep.indexOf(s), n = groep.length;
-    const [c, r] = pad[vak];
+    const [px, py] = posities[vak] ?? posities[0];
     const hoek = (i / n) * Math.PI * 2 - Math.PI / 2;
-    const afstand = n > 1 ? 0.24 : 0;
-    const x = (c + 0.5 + Math.cos(hoek) * afstand) / COLS * 100;
-    const y = (r + 0.5 + Math.sin(hoek) * afstand * 1.1) / ROWS * 100;
+    const afstand = n > 1 ? 26 : 0;
+    const x = (px + Math.cos(hoek) * afstand) / 1600 * 100;
+    const y = (py + Math.sin(hoek) * afstand) / 1000 * 100;
     el.style.left = x + '%';
     el.style.top = y + '%';
-    el.style.setProperty('--schaal', n > 1 ? 0.62 : 0.9);
+    el.style.setProperty('--schaal', n > 1 ? 0.7 : 1);
     el.classList.toggle('aan-beurt', s.id === aanBeurt && staat.fase === 'spel');
     el.style.zIndex = s.id === aanBeurt ? 5 : 2;
   }
@@ -444,12 +408,13 @@ async function speelAf(lijst) {
       case 'effect':
         e.slecht ? geluid.oei() : geluid.toverij();
         logRegel(e.tekst);
-        await toonBanner(e.emoji, e.naam, e.tekst, 2300);
+        lichtOp(weergave[e.speler]);
+        await toonBanner(e.emoji, e.naam, e.tekst, 2300, '', e.afbeelding);
         break;
       case 'kaart':
         geluid.toverij();
         logRegel(e.tekst);
-        await toonBanner(e.emoji, 'Toverkaart', e.tekst, 2800, 'kaart-banner');
+        await toonBanner(e.emoji, 'Toverkaart', e.tekst, 2800, 'kaart-banner', e.afbeelding);
         break;
       case 'melding':
         logRegel(e.tekst);
@@ -480,10 +445,21 @@ function vlieg(id) {
   setTimeout(() => el.classList.remove('vlieg'), 1000);
 }
 
-async function toonBanner(emoji, titel, tekst, duur, extraKlasse = '') {
+function lichtOp(vak) {
+  const el = $(`.tegel[data-vak="${vak}"]`, app);
+  if (!el) return;
+  el.classList.remove('licht-op'); void el.getBBox(); el.classList.add('licht-op');
+}
+
+async function toonBanner(emoji, titel, tekst, duur, extraKlasse = '', afbeelding = null) {
   const b = $('#banner');
   b.className = 'banner ' + extraKlasse;
-  b.replaceChildren(h('div', { class: 'banner-emoji' }, emoji), titel && h('h2', {}, titel), h('p', {}, tekst));
+  const beeld = h('div', { class: 'banner-emoji' }, emoji);
+  if (afbeelding) {
+    const img = h('img', { class: 'banner-plaatje', src: afbeelding, alt: '' });
+    img.onload = () => beeld.replaceChildren(img);
+  }
+  b.replaceChildren(beeld, titel && h('h2', {}, titel), h('p', {}, tekst));
   b.hidden = false;
   await wacht(duur);
   b.hidden = true;
