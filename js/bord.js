@@ -203,6 +203,24 @@ function spelBeeindigen() {
   ]);
 }
 
+// ---------- volledig scherm ----------
+const kanVolledig = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)
+  && !matchMedia('(display-mode: fullscreen)').matches;
+const isVolledig = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+async function wisselVolledig() {
+  try {
+    if (isVolledig()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else {
+      const el = document.documentElement;
+      await (el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen());
+      try { await screen.orientation?.lock?.('landscape'); } catch {}
+    }
+  } catch (e) { console.warn('Volledig scherm lukt niet', e); }
+}
+const volledigKnop = (klasse = 'knop zacht klein') => kanVolledig() &&
+  h('button', { class: klasse + ' volledig-knop', title: 'Volledig scherm', onclick: wisselVolledig }, isVolledig() ? '🗗' : '⛶');
+document.addEventListener('fullscreenchange', () => { document.querySelectorAll('.volledig-knop').forEach(b => (b.textContent = isVolledig() ? '🗗' : '⛶')); });
+
 function syncNamen() {
   for (const s of staat.spelers) { const p = profielen.get(s.id); if (p) s.naam = p.naam; }
   bewaar();
@@ -252,6 +270,7 @@ function renderLobby() {
     h('header', { class: 'lobby-kop' },
       h('div', { class: 'logo' }, '🏰'),
       h('div', {}, h('h1', {}, bord.naam), h('p', {}, bord.ondertitel)),
+      volledigKnop('knop zacht wissel-knop'),
       h('a', { class: 'knop zacht wissel-knop', href: IS_3D ? 'bord.html' : 'bord3d.html',
         title: IS_3D ? 'Lichte 2D-versie, voor trage schermen' : 'Bord in 3D (voor tablet, laptop of pc)' }, IS_3D ? '⚡ 2D-bord' : '🧊 3D-bord'),
       h('button', { class: 'knop zacht eregalerij-knop', onclick: toonEregalerij }, '🏆 Eregalerij')),
@@ -481,12 +500,13 @@ function renderZijbalk() {
     h('header', { class: 'zij-kop' },
       h('h1', {}, bord.naam), h('span', { class: 'label' }, `${MODI[staat.modus].naam} · ronde ${staat.ronde}`)),
     h('div', { class: 'zij-knoppen' },
+      volledigKnop(),
       h('button', { class: 'knop zacht klein', onclick: () => { geluid.aan = !geluid.aan; renderZijbalk(); } }, geluid.aan ? '🔊' : '🔇'),
       h('button', { class: 'knop zacht klein', onclick: () => {
         staat.camera = cameraKeuze() === 'vast' ? 'mee' : 'vast'; bewaar();
         if (cam) cam.aan = staat.camera === 'mee';
-        renderZijbalk(); } }, cameraKeuze() === 'vast' ? '📌 Camera' : '🎥 Camera'),
-      h('button', { class: 'knop zacht klein', onclick: spelBeeindigen }, '⏹ Beëindigen')),
+        renderZijbalk(); } }, cameraKeuze() === 'vast' ? '📌' : '🎥'),
+      h('button', { class: 'knop zacht klein', title: 'Spel beëindigen (Esc)', onclick: spelBeeindigen }, '⏹ Stoppen')),
     staat.fase === 'spel' && huidig && h('div', { class: 'beurt-kaart', style: { '--kleur': huidig.kleur } },
       avatar(profielen.get(huidig.id), huidig.kleur, 'l'),
       h('div', {},

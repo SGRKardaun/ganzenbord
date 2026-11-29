@@ -38,6 +38,10 @@
       }, 1000);
     })();
   </script>
+  <link rel="manifest" href="manifest-speler.webmanifest">
+  <link rel="apple-touch-icon" href="iconen/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});</script>
 </head>
 <body class="telefoon">
   <div class="sterren"></div>

@@ -362,3 +362,7 @@ body.licht .modus.gekozen { box-shadow: none; }
 .toverkaart.tk-weg .tk-kaart { transition: transform .55s ease-in; transform: rotateY(180deg) translateY(-60vh) scale(.25); }
 @keyframes tkWeg { to { opacity: 0 } }
 body.licht .tk-glans { display: none; }
+
+/* volledig scherm */
+.lobby-kop .wissel-knop + .wissel-knop { margin-left: 0; }
+.volledig-knop { font-size: 1.15rem; }

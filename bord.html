@@ -36,6 +36,11 @@
       }, 1000);
     })();
   </script>
+  <link rel="manifest" href="manifest-bord.webmanifest">
+  <link rel="apple-touch-icon" href="iconen/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});</script>
+  <meta name="theme-color" content="#2b1863">
 </head>
 <body class="tv">
   <div class="sterren"></div>
