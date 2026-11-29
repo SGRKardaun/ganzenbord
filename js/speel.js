@@ -465,6 +465,7 @@ function renderProfiel() {
     h('h2', { class: 'kopje-badges' }, `🎖️ Badges ${Object.keys(p.badges ?? {}).length}/${BADGES.length}`),
     h('div', { class: 'badge-raster' }, BADGES.map(b => badgeTegel(b, !!p.badges?.[b.id], p.badges?.[b.id]?.aantal))),
     !kamer && h('p', { class: 'klein midden-tekst' }, 'Scan de QR-code op het bord om mee te spelen.'),
+    !kamer && h('a', { class: 'knop zacht klein', href: 'index.html', style: { textAlign: 'center', textDecoration: 'none' } }, '🏠 Startpagina'),
     h('button', { class: 'knop zacht klein', onclick: () => { if (kanaal) { sessionStorage.setItem('gz-uitgestapt', kamer); kanaal.stuur('verlaat', { id: mijnId }); } kiesProfiel(); } }, 'Wissel van speler')));
 }
 

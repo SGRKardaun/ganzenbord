@@ -2,50 +2,82 @@
 <html lang="nl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Ganzenbord</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏰</text></svg>">
+  <link rel="icon" href="iconen/icoon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/stijl.css">
   <style>
-    .start-pagina { max-width: 760px; margin: 0 auto; padding: 8vh 20px; text-align: center; }
-    .start-pagina h1 { font-size: clamp(40px, 8vw, 72px); margin: 0; background: linear-gradient(90deg, var(--goud), #fff, var(--roze)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .keuzes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-top: 36px; }
-    .keuze { display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none; color: inherit; transition: transform .15s; }
-    .keuze:hover { transform: translateY(-4px); }
-    .keuze .groot-emoji { font-size: 80px; }
+    .start-pagina { max-width: 980px; margin: 0 auto; padding: calc(6vh + env(safe-area-inset-top)) 20px 40px; text-align: center; }
+    .logo { width: 120px; height: 120px; border-radius: 28px; box-shadow: 0 12px 40px rgba(0, 0, 0, .45), 0 0 40px rgba(255, 209, 102, .3); }
+    .start-pagina h1 { font-size: clamp(40px, 7vw, 68px); margin: 16px 0 0; background: linear-gradient(90deg, var(--goud), #fff, var(--roze)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .keuzes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-top: 32px; }
+    .keuze { display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none; color: inherit; transition: transform .15s, box-shadow .15s; }
+    .keuze:hover, .keuze:focus-visible { transform: translateY(-4px); box-shadow: 0 0 0 3px var(--goud), var(--schaduw); outline: none; }
+    .keuze .groot-emoji { font-size: 76px; }
     .keuze h2 { margin: 0; }
+    .keuze.aanbevolen { border-color: rgba(255, 209, 102, .6); }
+    .label-tip { font-size: .75rem; font-weight: 700; color: #3a2300; background: var(--goud); border-radius: 999px; padding: 2px 10px; }
+    .onderbalk { margin-top: 30px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .onderbalk [hidden] { display: none; }
   </style>
-  <link rel="manifest" href="manifest-bord3d.webmanifest">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="iconen/apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
-  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});</script>
   <meta name="theme-color" content="#2b1863">
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});</script>
 </head>
 <body>
   <div class="sterren"></div>
   <main id="app" class="start-pagina">
-    <div class="groot-emoji">🏰</div>
+    <img class="logo" src="iconen/icoon-512.png" alt="">
     <h1>Ganzenbord</h1>
     <p class="klein">Het grote scherm is het bord, je telefoon is je toverstaf.</p>
     <div class="keuzes">
-      <a class="kaart keuze" href="bord3d.html">
+      <a class="kaart keuze aanbevolen" href="bord3d.html">
+        <span class="label-tip">Mooiste</span>
         <div class="groot-emoji">🧊</div>
         <h2>Bord in 3D</h2>
-        <p class="klein">Voor tablet, laptop of pc (eventueel doorgestuurd naar de tv).</p>
+        <p class="klein">Een levende sprookjeswereld. Voor tablet, laptop of pc (eventueel doorgestuurd naar de tv).</p>
       </a>
       <a class="kaart keuze" href="bord.html">
+        <span class="label-tip">Snel</span>
         <div class="groot-emoji">📺</div>
         <h2>Bord in 2D</h2>
         <p class="klein">Licht en snel, ook voor de browser van een smart-tv.</p>
       </a>
       <a class="kaart keuze" href="speel.html">
+        <span class="label-tip">Spelers</span>
         <div class="groot-emoji">📱</div>
-        <h2>Mijn profiel</h2>
-        <p class="klein">Meespelen? Scan de QR-code op het bord.</p>
+        <h2>Meespelen</h2>
+        <p class="klein">Je profiel en statistieken. Meedoen aan een spel doe je door de QR-code op het bord te scannen.</p>
       </a>
     </div>
+    <div class="onderbalk">
+      <button id="installeer" class="knop" hidden>📲 Installeer als app</button>
+      <button id="volledig" class="knop zacht" hidden>⛶ Volledig scherm</button>
+    </div>
+    <p id="ios-tip" class="klein" hidden>Op iPhone/iPad: tik op <b>Delen</b> en kies <b>Zet op beginscherm</b>.</p>
   </main>
+  <script>
+    (function () {
+      // Installeren als app (Android/Chrome geeft een eigen prompt)
+      var prompt = null, knop = document.getElementById('installeer');
+      window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); prompt = e; knop.hidden = false; });
+      knop.onclick = function () { if (!prompt) return; prompt.prompt(); prompt.userChoice.then(function () { prompt = null; knop.hidden = true; }); };
+      window.addEventListener('appinstalled', function () { knop.hidden = true; });
+      var standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+      if (/iPad|iPhone|iPod/.test(navigator.userAgent) && !standalone) document.getElementById('ios-tip').hidden = false;
+      // Volledig scherm (alleen als de app niet al schermvullend draait)
+      var vol = document.getElementById('volledig');
+      if (document.documentElement.requestFullscreen && !standalone) {
+        vol.hidden = false;
+        vol.onclick = function () {
+          if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(function () {});
+        };
+      }
+    })();
+  </script>
 </body>
 </html>

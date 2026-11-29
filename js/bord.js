@@ -270,6 +270,7 @@ function renderLobby() {
     h('header', { class: 'lobby-kop' },
       h('div', { class: 'logo' }, '🏰'),
       h('div', {}, h('h1', {}, bord.naam), h('p', {}, bord.ondertitel)),
+      h('a', { class: 'knop zacht wissel-knop', href: 'index.html', title: 'Naar de startpagina' }, '🏠'),
       volledigKnop('knop zacht wissel-knop'),
       h('a', { class: 'knop zacht wissel-knop', href: IS_3D ? 'bord.html' : 'bord3d.html',
         title: IS_3D ? 'Lichte 2D-versie, voor trage schermen' : 'Bord in 3D (voor tablet, laptop of pc)' }, IS_3D ? '⚡ 2D-bord' : '🧊 3D-bord'),

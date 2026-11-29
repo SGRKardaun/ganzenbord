@@ -1,4 +1,15 @@
 {
+  "id": "ganzenbord",
+  "name": "Ganzenbord",
+  "short_name": "Ganzenbord",
+  "description": "Multiplayer ganzenbord: het grote scherm is het bord, je telefoon is je toverstaf",
+  "start_url": "index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
   "background_color": "#140c33",
   "theme_color": "#2b1863",
   "lang": "nl",
@@ -19,13 +30,5 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ],
-  "scope": "./",
-  "id": "ganzenbord-bord3d",
-  "name": "Ganzenbord 3D",
-  "short_name": "Ganzenbord",
-  "description": "Het speelbord in 3D voor tablet of tv",
-  "start_url": "bord3d.html",
-  "display": "fullscreen",
-  "orientation": "landscape"
+  ]
 }
