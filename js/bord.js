@@ -8,6 +8,7 @@ import { $, h, avatar, dobbelsteen, geluid, wacht, REACTIES } from './gedeeld.js
 import { tekenBord } from './bordtekening.js';
 import { maakEffecten } from './effecten.js';
 import { verdiendeBadges, badgeVan, BADGES } from './badges.js';
+import qrcode from 'qrcode-generator';
 
 const app = $('#app');
 

@@ -8,23 +8,32 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/dist/bord.css">
-  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
   <script>
-    // Noodmelding (gewone oude JavaScript): als het spel niet start, laat zien waarom.
+    // Noodmelding (gewone oude JavaScript): als het spel echt niet start, laat zien waarom.
+    // Verdwijnt vanzelf zodra het spel alsnog start (trage tv's).
     (function () {
-      var fouten = [];
-      window.addEventListener('error', function (e) { fouten.push((e.message || 'fout') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')); });
+      var fouten = [], melding = null, start = Date.now();
+      window.addEventListener('error', function (e) {
+        var bron = e.filename ? e.filename.split('/').pop() : 'extern script';
+        fouten.push((e.message || 'fout') + ' (' + bron + (e.lineno ? ':' + e.lineno : '') + ')');
+      });
       window.addEventListener('unhandledrejection', function (e) { fouten.push('Promise: ' + (e.reason && e.reason.message || e.reason)); });
-      setTimeout(function () {
-        if (window.__gzGestart) return;
-        var d = document.createElement('div');
-        d.setAttribute('style', 'position:fixed;left:5%;right:5%;top:10%;z-index:999;background:#1d1150;color:#fff;border:3px solid #ffd166;border-radius:20px;padding:24px;font:18px/1.5 sans-serif');
-        d.innerHTML = '<h2 style="margin:0 0 8px;color:#ffd166">Het spel kon niet starten op dit apparaat</h2>' +
-          '<p style="margin:0 0 8px">Maak een foto van deze melding en stuur hem door.</p>' +
-          '<p style="margin:0 0 8px;font-size:15px;word-break:break-all"><b>Browser:</b> ' + navigator.userAgent + '</p>' +
-          '<p style="margin:0;font-size:15px;word-break:break-all"><b>Fouten:</b> ' + (fouten.join(' | ') || 'geen meldingen') + '</p>';
-        document.body.appendChild(d);
-      }, 10000);
+      var kijk = setInterval(function () {
+        if (window.__gzGestart) {
+          if (melding) melding.parentNode.removeChild(melding);
+          clearInterval(kijk);
+          return;
+        }
+        if (!melding && Date.now() - start > 25000) {
+          melding = document.createElement('div');
+          melding.setAttribute('style', 'position:fixed;left:5%;right:5%;top:10%;z-index:999;background:#1d1150;color:#fff;border:3px solid #ffd166;border-radius:20px;padding:24px;font:18px/1.5 sans-serif');
+          melding.innerHTML = '<h2 style="margin:0 0 8px;color:#ffd166">Het spel kon niet starten op dit apparaat</h2>' +
+            '<p style="margin:0 0 8px">Maak een foto van deze melding en stuur hem door.</p>' +
+            '<p style="margin:0 0 8px;font-size:15px;word-break:break-all"><b>Browser:</b> ' + navigator.userAgent + '</p>' +
+            '<p style="margin:0;font-size:15px;word-break:break-all"><b>Fouten:</b> ' + (fouten.join(' | ') || 'geen meldingen') + '</p>';
+          document.body.appendChild(melding);
+        }
+      }, 1000);
     })();
   </script>
 </head>
