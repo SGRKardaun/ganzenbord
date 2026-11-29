@@ -136,13 +136,6 @@ export function maak3D({ bord, modus, profielVan }) {
         if (!img) return;
         medMat.map = tegelTextuur(tg.vak, [k1, k2], img);
         medMat.needsUpdate = true;
-        // Zwevend kaartje boven de tegel (figuren langs de weg).
-        const kaart = new THREE.Sprite(new THREE.SpriteMaterial({ map: kaartjeTextuur(img, k2), transparent: true }));
-        const groot = ['gans', 'kaart'].includes(t.type) ? 0.42 : 0.66;
-        kaart.scale.set(groot, groot, 1);
-        kaart.position.set(p.x, p.y + 0.62, p.z);
-        scene.add(kaart);
-        figuren.push({ kaart, basisY: p.y + 0.62, fase: tg.vak });
       });
     }
   }
@@ -295,8 +288,8 @@ export function maak3D({ bord, modus, profielVan }) {
   function wereldStand() {
     const box = new THREE.Box3().setFromPoints(plek);
     const midden = box.getCenter(new THREE.Vector3()), maat = box.getSize(new THREE.Vector3());
-    const afstand = Math.max(maat.x / (camera.aspect || 1.6), maat.z) * 1.05;
-    return { pos: new THREE.Vector3(midden.x, midden.y + afstand * 0.95, midden.z + afstand * 0.8), kijk: midden, fov: 45 };
+    const afstand = Math.max(maat.x / (camera.aspect || 1.6), maat.z) * 1.22;
+    return { pos: new THREE.Vector3(midden.x, midden.y + afstand * 0.95, midden.z + afstand * 0.72), kijk: midden.clone().setZ(midden.z - 0.6), fov: 45 };
   }
   function zetDoel({ pos, kijk, fov = 50, rol = 0 }, duur) {
     cam.doelPos.copy(pos); cam.doelKijk.copy(kijk); cam.doelFov = fov; cam.doelRol = rol;
@@ -318,6 +311,73 @@ export function maak3D({ bord, modus, profielVan }) {
       fov: s.fov, rol,
     };
   }
+  // ---------------- zelf rondkijken (muis / vingers) ----------------
+  const wereldBox = new THREE.Box3().setFromPoints(plek).expandByScalar(6);
+  const vingers = new Map();
+  let knijp = null, draaiModus = false;
+  const doek = renderer.domElement;
+  doek.style.touchAction = 'none';
+  const opGrond = new THREE.Vector3();
+  function verschuif(dxPx, dyPx) {
+    const afstand = cam.doelPos.distanceTo(cam.doelKijk);
+    const schaal = afstand / (doek.clientHeight || 600) * 1.1;
+    const vooruit = new THREE.Vector3().subVectors(cam.doelKijk, cam.doelPos).setY(0).normalize();
+    const rechts = new THREE.Vector3(-vooruit.z, 0, vooruit.x);
+    const delta = rechts.multiplyScalar(-dxPx * schaal).addScaledVector(vooruit, dyPx * schaal);
+    opGrond.copy(cam.doelKijk).add(delta).clamp(wereldBox.min, wereldBox.max);
+    delta.subVectors(opGrond, cam.doelKijk);
+    cam.doelKijk.add(delta); cam.doelPos.add(delta);
+    cam.tau = 0.06;
+  }
+  function zoom(factor) {
+    const v = new THREE.Vector3().subVectors(cam.doelPos, cam.doelKijk);
+    const lengte = THREE.MathUtils.clamp(v.length() * factor, 3, 70);
+    cam.doelPos.copy(cam.doelKijk).addScaledVector(v.normalize(), lengte);
+    cam.tau = 0.08;
+  }
+  function draai(dxPx, dyPx) {
+    const v = new THREE.Vector3().subVectors(cam.doelPos, cam.doelKijk);
+    const bol = new THREE.Spherical().setFromVector3(v);
+    bol.theta -= dxPx * 0.006;
+    bol.phi = THREE.MathUtils.clamp(bol.phi - dyPx * 0.005, 0.25, 1.35);
+    v.setFromSpherical(bol);
+    cam.doelPos.copy(cam.doelKijk).add(v);
+    cam.tau = 0.06;
+  }
+  doek.addEventListener('contextmenu', e => e.preventDefault());
+  doek.addEventListener('pointerdown', e => {
+    doek.setPointerCapture(e.pointerId);
+    vingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    draaiModus = e.button === 2 || e.ctrlKey || e.shiftKey;
+  });
+  doek.addEventListener('pointermove', e => {
+    const vorig = vingers.get(e.pointerId);
+    if (!vorig) return;
+    const dx = e.clientX - vorig.x, dy = e.clientY - vorig.y;
+    vingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (vingers.size === 1) { draaiModus ? draai(dx, dy) : verschuif(dx, dy); return; }
+    if (vingers.size === 2) {
+      const [a, b] = [...vingers.values()];
+      const afstand = Math.hypot(a.x - b.x, a.y - b.y);
+      if (knijp) zoom(knijp / afstand);
+      knijp = afstand;
+      verschuif(dx / 2, dy / 2);
+    }
+  });
+  const los = e => { vingers.delete(e.pointerId); if (vingers.size < 2) knijp = null; };
+  doek.addEventListener('pointerup', los);
+  doek.addEventListener('pointercancel', los);
+  doek.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.12 : 1 / 1.12); }, { passive: false });
+
+  const knoppen = document.createElement('div');
+  knoppen.className = 'cam-knoppen';
+  const knop = (tekst, titel, f) => { const b = document.createElement('button'); b.textContent = tekst; b.title = titel; b.onclick = f; knoppen.append(b); };
+  knop('🌍', 'Hele wereld', () => zetDoel(wereldStand(), 900));
+  knop('🎯', 'Naar de spelers', () => zetDoel(overzichtStand(), 900));
+  knop('＋', 'Inzoomen', () => zoom(1 / 1.3));
+  knop('－', 'Uitzoomen', () => zoom(1.3));
+  element.append(knoppen);
+
   const camApi = {
     get aan() { return camAan; },
     set aan(v) { camAan = v; if (!v) camApi.overzicht(800); },

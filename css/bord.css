@@ -303,3 +303,14 @@ body.licht .modus.gekozen { box-shadow: none; }
   .beurt-kaart { padding: 10px; }
   .dobbel { width: 58px; height: 58px; }
 }
+
+/* rondkijken op het 3D-bord */
+.bord-3d canvas { touch-action: none; cursor: grab; }
+.bord-3d canvas:active { cursor: grabbing; }
+.cam-knoppen { position: absolute; right: 14px; bottom: 14px; z-index: 6; display: flex; gap: 8px; }
+.cam-knoppen button {
+  width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); cursor: pointer;
+  background: rgba(20, 12, 51, .72); color: #fff; font-size: 22px; line-height: 1; backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+}
+.cam-knoppen button:hover, .cam-knoppen button:focus-visible { background: rgba(255, 209, 102, .35); outline: none; }
