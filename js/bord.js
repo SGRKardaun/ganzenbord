@@ -7,6 +7,7 @@ import { MODI, MAX_SPELERS, KLEUREN, laadBord, tegelOp, nieuweSpeler, startSpel,
 import { $, h, avatar, dobbelsteen, geluid, wacht, REACTIES } from './gedeeld.js';
 import { tekenBord } from './bordtekening.js';
 import { maakEffecten } from './effecten.js';
+import { maakCamera } from './camera.js';
 import { verdiendeBadges, badgeVan, BADGES } from './badges.js';
 import qrcode from 'qrcode-generator';
 
@@ -259,6 +260,10 @@ function renderLobby() {
         class: 'modus' + (staat.modus === m.id ? ' gekozen' : ''),
         onclick: () => { staat.modus = m.id; bewaar(); render(); stuurStaat(); } },
         h('strong', {}, m.naam), h('span', { class: 'duur' }, schatDuur(m.id, Math.max(2, spelers.length))), h('span', { class: 'klein' }, m.uitleg)))),
+      h('div', { class: 'camera-keuze' }, h('span', {}, '🎥 Camera'),
+        [['mee', 'Beweegt mee'], ['vast', 'Vast']].map(([id, label]) => h('button', {
+          class: 'keuze-knop' + ((staat.camera ?? 'mee') === id ? ' gekozen' : ''),
+          onclick: () => { staat.camera = id; bewaar(); render(); } }, label))),
       h('button', { class: 'knop groot start', disabled: !spelers.length, onclick: beginSpel },
         spelers.length ? 'Start het spel! ✨' : 'Wachten op spelers…'))));
 }
@@ -364,6 +369,7 @@ function naarLobby(zelfdeSpelers) {
 // ---------- het speelbord ----------
 let posities = [];   // vak -> [x, y] in viewBox-eenheden
 let fx = null;       // animaties voor speciale tegels
+let cam = null;      // camera die meebeweegt tijdens een beurt
 function bouwBord() {
   const { element, posities: p } = tekenBord(bord, staat.modus);
   posities = p;
@@ -376,9 +382,10 @@ function renderSpel() {
   if (app.dataset.scherm !== 'spel' || app.dataset.modus !== staat.modus) {
     app.dataset.scherm = 'spel';
     app.dataset.modus = staat.modus;
-    app.replaceChildren(h('div', { class: 'spel' },
-      h('div', { class: 'bord-wrap' }, bouwBord()),
-      h('aside', { class: 'zijbalk' })));
+    const wrap = h('div', { class: 'bord-wrap' }, bouwBord());
+    app.replaceChildren(h('div', { class: 'spel' }, wrap, h('aside', { class: 'zijbalk' })));
+    cam = maakCamera(wrap, $('.bord', wrap), vak => posities[vak] ?? posities[0]);
+    cam.aan = staat.camera !== 'vast';
     for (const s of staat.spelers) weergave[s.id] ??= s.pos;
   }
   if (!bezig) for (const s of staat.spelers) weergave[s.id] = s.pos;
@@ -396,7 +403,7 @@ function pasBordAan() {
   el.style.width = w + 'px';
   el.style.height = w / 1.6 + 'px';
 }
-window.addEventListener('resize', pasBordAan);
+window.addEventListener('resize', () => { pasBordAan(); cam?.herstel(); });
 
 function plaatsPionnen() {
   const laag = $('.pionnen', app);
@@ -463,6 +470,10 @@ function renderZijbalk() {
     h('ol', { class: 'log' }, staat.log.slice(0, 5).map(r => h('li', {}, r))),
     h('footer', { class: 'zij-voet' },
       h('button', { class: 'knop zacht klein', onclick: () => { geluid.aan = !geluid.aan; renderZijbalk(); } }, geluid.aan ? '🔊 Geluid' : '🔇 Geluid'),
+      h('button', { class: 'knop zacht klein', onclick: () => {
+        staat.camera = staat.camera === 'vast' ? 'mee' : 'vast'; bewaar();
+        if (cam) cam.aan = staat.camera !== 'vast';
+        renderZijbalk(); } }, staat.camera === 'vast' ? '📌 Camera vast' : '🎥 Camera mee'),
       h('button', { class: 'knop zacht klein', onclick: spelBeeindigen }, '⏹ Spel beëindigen'))].filter(Boolean));
 }
 
@@ -506,8 +517,13 @@ async function doeBeurt(geforceerd) {
   Object.assign(weergave, posVoor);
   renderZijbalk();
   stuurStaat();
-  try { await speelAf(gebeurtenissen); }
+  try {
+    await cam?.naar(weergave[animatieSpeler.id], 'volg', 900);
+    await speelAf(gebeurtenissen);
+    await wacht(250);
+  }
   finally {
+    cam?.overzicht(1000);
     bezig = false;
     animatieSpeler = null;
     for (const id of teVerwijderen) verwijderSpeler(id);
@@ -543,16 +559,36 @@ async function speelAf(lijst) {
         break;
       }
       case 'loop':
-        await fx.loop(e.speler, e.pad, stijl, vak => zet(e.speler, vak));
+        if (stijl === 'race') cam?.snelheid(true);
+        await fx.loop(e.speler, e.pad, stijl, vak => { zet(e.speler, vak); cam?.volgStap(vak, stijl); });
+        cam?.snelheid(false);
+        cam?.volgStap(weergave[e.speler], null);
         stijl = null;
         break;
       case 'spring':
-        await fx.spring(e.speler, () => zet(e.speler, e.naar), e.klein ? 'klein' : stijl ?? 'vlucht');
+        if (e.klein) { await fx.spring(e.speler, () => zet(e.speler, e.naar), 'klein'); break; }
+        {
+          const soort = stijl ?? 'vlucht';
+          if (soort === 'dood') {
+            await fx.spring(e.speler, () => { zet(e.speler, e.naar); cam?.naar(e.naar, 'volg', 0); }, 'dood');
+            cam?.donker(false);
+          } else if (soort === 'doolhof') {
+            cam?.naar(weergave[e.speler], { zoom: 2.2, kantel: 30, draai: -14 }, 500);
+            await fx.spring(e.speler, () => { zet(e.speler, e.naar); cam?.naar(e.naar, { zoom: 2.3, kantel: 34, draai: 10 }, 1100, 'ease-in-out'); }, 'doolhof');
+            await cam?.naar(e.naar, 'volg', 500);
+          } else {
+            await cam?.naar(weergave[e.speler], 'wijd', 500);
+            await fx.spring(e.speler, () => { zet(e.speler, e.naar); cam?.naar(e.naar, 'wijd', 1200, 'cubic-bezier(.45,0,.55,1)'); }, soort);
+            await cam?.naar(e.naar, 'volg', 600);
+          }
+        }
         stijl = null;
         break;
       case 'ruil':
         kanaal?.stuur('gebeurtenis', { speler: e.b, emoji: '👽', tekst: `Stitch ruilt jou met ${naamVan(e.a)}!`, slecht: true });
+        await cam?.overzicht(600);
         await fx.ruil(e.a, e.b, () => { weergave[e.a] = e.posA; weergave[e.b] = e.posB; plaatsPionnen(); });
+        await cam?.naar(e.posA, 'volg', 700);
         stijl = null;
         break;
       case 'effect':
@@ -562,6 +598,10 @@ async function speelAf(lijst) {
         toonBanner(e.emoji, e.naam, e.tekst, 2800, '', e.afbeelding);
         stijl = stijlVoor(e);
         await wacht(450);
+        if (e.type === 'terug') cam?.schud();
+        if (e.type === 'spring' && e.dood) { cam?.naar(e.vak, 'dichtbij', 700); cam?.donker(true); }
+        if (['herberg', 'vast', 'nogmaals'].includes(e.type)) cam?.naar(e.vak, 'dichtbij', 900);
+        if (e.type === 'vooruit') cam?.naar(e.vak, 'race', 500);
         await fx.landing(e);
         await wacht(['herberg', 'vast', 'nogmaals'].includes(e.type) ? 1700 : 350);
         break;
@@ -585,6 +625,7 @@ async function speelAf(lijst) {
       case 'winst':
         geluid.fanfare();
         logRegel(e.tekst);
+        cam?.naar(bord.eind, { zoom: 1.7, kantel: 22 }, 1200);
         fx.regen('🎆', fx.pos(e.speler), 12, 'spat', 12);
         await toonBanner('🏰', 'Gewonnen!', e.tekst, 2400, 'groot-banner');
         break;

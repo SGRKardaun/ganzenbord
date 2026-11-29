@@ -237,3 +237,29 @@ body.tv { overflow: hidden; height: 100vh; }
 .meedoen-klein .klein { font-size: .8rem; line-height: 1.25; }
 .vraag { max-width: 520px !important; text-align: center; }
 .vraag .knop { width: 100%; }
+
+/* ---------------- camera die meebeweegt ---------------- */
+.bord-wrap { position: relative; overflow: hidden; border-radius: 3vw; }
+.bord { transform-origin: 50% 50%; backface-visibility: hidden; }
+.bord-wrap.schud { animation: camschud .55s ease-out; }
+@keyframes camschud { 15% { transform: translate(-1.2%, .6%) } 30% { transform: translate(1.1%, -.8%) } 45% { transform: translate(-.8%, .4%) } 60% { transform: translate(.5%, -.3%) } 80% { transform: translate(-.2%, .1%) } }
+.cam-donker {
+  position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; z-index: 5; opacity: 0; transition: opacity .6s;
+  background: radial-gradient(circle at center, rgba(40, 0, 30, .1) 15%, rgba(10, 0, 20, .92) 65%);
+}
+.cam-donker.aan { opacity: 1; }
+.cam-snel {
+  position: absolute; top: -20%; right: -20%; bottom: -20%; left: -20%; pointer-events: none; z-index: 5; opacity: 0; transition: opacity .25s;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0) 0deg 5deg, rgba(255, 255, 255, .28) 5deg 6deg);
+  -webkit-mask-image: radial-gradient(circle at center, transparent 32%, #000 70%);
+  mask-image: radial-gradient(circle at center, transparent 32%, #000 70%);
+}
+.cam-snel.aan { opacity: 1; animation: snelheid .3s linear infinite; }
+@keyframes snelheid { to { transform: rotate(6deg) scale(1.04); } }
+.camera-keuze { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.camera-keuze > span { font-weight: 600; margin-right: 4px; }
+.keuze-knop {
+  font: inherit; color: inherit; cursor: pointer; padding: 8px 14px; border-radius: 999px;
+  border: 2px solid var(--rand); background: rgba(255, 255, 255, .05);
+}
+.keuze-knop.gekozen { border-color: var(--goud); background: rgba(255, 209, 102, .16); }
