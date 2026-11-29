@@ -480,6 +480,13 @@ function renderZijbalk() {
   zij.replaceChildren(...[
     h('header', { class: 'zij-kop' },
       h('h1', {}, bord.naam), h('span', { class: 'label' }, `${MODI[staat.modus].naam} · ronde ${staat.ronde}`)),
+    h('div', { class: 'zij-knoppen' },
+      h('button', { class: 'knop zacht klein', onclick: () => { geluid.aan = !geluid.aan; renderZijbalk(); } }, geluid.aan ? '🔊' : '🔇'),
+      h('button', { class: 'knop zacht klein', onclick: () => {
+        staat.camera = cameraKeuze() === 'vast' ? 'mee' : 'vast'; bewaar();
+        if (cam) cam.aan = staat.camera === 'mee';
+        renderZijbalk(); } }, cameraKeuze() === 'vast' ? '📌 Camera' : '🎥 Camera'),
+      h('button', { class: 'knop zacht klein', onclick: spelBeeindigen }, '⏹ Beëindigen')),
     staat.fase === 'spel' && huidig && h('div', { class: 'beurt-kaart', style: { '--kleur': huidig.kleur } },
       avatar(profielen.get(huidig.id), huidig.kleur, 'l'),
       h('div', {},
@@ -501,14 +508,8 @@ function renderZijbalk() {
       qrSvg(speelUrl()),
       h('div', {}, h('strong', {}, 'Meedoen?'), h('span', { class: 'klein' }, 'Scan de code, ook midden in het spel.'),
         staat.spelers.length < MAX_SPELERS && h('button', { class: 'knop zacht klein', onclick: kiesGast }, '＋ Speler zonder telefoon'))),
-    h('ol', { class: 'log' }, staat.log.slice(0, 5).map(r => h('li', {}, r))),
-    h('footer', { class: 'zij-voet' },
-      h('button', { class: 'knop zacht klein', onclick: () => { geluid.aan = !geluid.aan; renderZijbalk(); } }, geluid.aan ? '🔊 Geluid' : '🔇 Geluid'),
-      h('button', { class: 'knop zacht klein', onclick: () => {
-        staat.camera = cameraKeuze() === 'vast' ? 'mee' : 'vast'; bewaar();
-        if (cam) cam.aan = staat.camera === 'mee';
-        renderZijbalk(); } }, cameraKeuze() === 'vast' ? '📌 Camera vast' : '🎥 Camera mee'),
-      h('button', { class: 'knop zacht klein', onclick: spelBeeindigen }, '⏹ Spel beëindigen'))].filter(Boolean));
+    h('ol', { class: 'log' }, staat.log.slice(0, 5).map(r => h('li', {}, r)))
+].filter(Boolean));
 }
 
 function renderEinde() {
@@ -730,6 +731,7 @@ async function slaResultaatOp() {
 
 // Spatiebalk = gooien (handig op een tablet met toetsenbord of bij testen).
 document.addEventListener('keydown', e => {
+  if ((e.key === 'Escape' || e.key === 'Esc') && staat.fase === 'spel' && !document.querySelector('.dialoog')) { e.preventDefault(); spelBeeindigen(); return; }
   if (e.code === 'Space' && staat.fase === 'spel' && e.target === document.body) { e.preventDefault(); doeBeurt(); }
 });
 

@@ -291,3 +291,15 @@ body.licht .modus.gekozen { box-shadow: none; }
 .is-3d .bord-wrap { place-items: stretch; }
 .lobby-kop .wissel-knop { margin-left: auto; text-decoration: none; font-size: 1.1rem; padding: 12px 20px; }
 .lobby-kop .wissel-knop + .eregalerij-knop { margin-left: 0; }
+
+/* bedieningsknoppen bovenaan de zijbalk (altijd zichtbaar) */
+.zij-knoppen { display: flex; gap: 6px; flex-wrap: wrap; }
+.zij-knoppen .knop { padding: 7px 12px; font-size: .85rem; }
+.zij-knoppen .knop:last-child { margin-left: auto; }
+.zijbalk { overflow: hidden; }
+@media (max-height: 820px) {
+  .meedoen-klein .qr { display: none; }
+  .zijbalk { gap: 10px; }
+  .beurt-kaart { padding: 10px; }
+  .dobbel { width: 58px; height: 58px; }
+}
