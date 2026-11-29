@@ -429,7 +429,7 @@ export function maak3D({ bord, modus, profielVan }) {
     herstel() { pasAan(); },
   };
 
-  if (window.__gz3d) { window.__gz3d.cam = camApi; window.__gz3d.pionnen = pionnen; }
+  if (window.__gz3d) { window.__gz3d.cam = camApi; window.__gz3d.camStaat = cam; window.__gz3d.pionnen = pionnen; }
 
   // ---------------- effecten (zelfde aanroepen als het 2D-bord) ----------------
   const fx = {
@@ -685,6 +685,7 @@ export function maak3D({ bord, modus, profielVan }) {
       p.zweef += (p.zweefDoel - p.zweef) * (1 - Math.exp(-dt * 6));
       const loopt = p.vrij || p.hopDuur > 0 || p.groep.position.distanceToSquared(p.doel) > 0.0004 || p.zweef > 0.05;
       p.figuur.tik(t, loopt && (stap.duur < 150 ? 'snel' : true), dt);
+      if (p.figuur.kopY) p.pijlHoogte = p.figuur.kopY.waarde + 0.3;
       p.pijl.position.y = p.pijlHoogte + Math.sin(t * 3 + p.groep.id) * 0.06;
       p.pijl.rotation.y = t * 1.5;
       // Figuren kijken altijd naar de camera, zodat je ieders gezicht ziet.

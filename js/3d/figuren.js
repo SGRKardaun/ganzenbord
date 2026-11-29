@@ -26,6 +26,14 @@ const MODEL = {
   alpaca:   { hoogte: 0.95, rust: ['Idle'], lopen: ['Walk'], rennen: ['Gallop'], springen: ['Gallop_Jump'], blij: ['Idle_2'], snelheid: 1.4 },
   mannetje: { hoogte: 0.85, rust: ['Idle'], lopen: ['Walk'], rennen: ['Run'], springen: ['Jump'], blij: ['Wave', 'Yes'], snelheid: 1.5 },
 };
+const KOP = {
+  robot:    { maat: 0.44, omhoog: 0.11, vooruit: 0.0 },
+  panda:    { maat: 0.46, omhoog: 0.1, vooruit: 0.0 },
+  mannetje: { maat: 0.46, omhoog: 0.14, vooruit: 0.0 },
+  hondje:   { maat: 0.34, omhoog: 0.08, vooruit: 0.06 },
+  alpaca:   { maat: 0.34, omhoog: 0.1, vooruit: 0.05 },
+  kikker:   { maat: 0.36, omhoog: 0.1, vooruit: 0.05 },
+};
 const geladen = new Map();   // id -> { scene, clips, hoogte, bodem }
 
 export async function laadFiguren(basis = 'modellen/') {
@@ -75,14 +83,25 @@ function maakModelFiguur(id) {
     huidig = a;
   };
   speel('rust');
+  // Het hoofd van het model: dat verbergen we, de foto komt ervoor in de plaats.
+  let kopBot = null;
+  kopie.traverse(o => { if (!kopBot && o.isBone && /^(.*\|)?(robot_)?head$/i.test(o.name)) kopBot = o; });
+  if (!kopBot) kopie.traverse(o => { if (!kopBot && o.isBone && /head/i.test(o.name) && !/end|top/i.test(o.name)) kopBot = o; });
+  const kopPlek = new THREE.Vector3(), kopY = { waarde: cfg.hoogte };
   let laatste = performance.now();
   return {
-    groep: g, kopHoogte: cfg.hoogte, model: true,
+    groep: g, kopHoogte: cfg.hoogte, model: true, kopBot, kopPlek, kopY,
     tik(t, loopt, dt) {
       const nu = performance.now();
       dt = dt ?? Math.min(0.05, (nu - laatste) / 1000); laatste = nu;
       speel(loopt ? (loopt === 'snel' ? 'rennen' : 'lopen') : 'rust');
       mixer.update(dt);
+      if (kopBot) {
+        kopBot.scale.setScalar(0.001);                 // origineel hoofd (met oren, ogen…) wegvouwen
+        kopBot.updateWorldMatrix(true, false);
+        kopBot.getWorldPosition(kopPlek);
+        g.worldToLocal(kopPlek);
+      }
     },
     juich() { speel('blij'); },
   };
@@ -111,12 +130,24 @@ function ledemaat(geo, m, x, y, z) {
 export function maakFiguur(id, kleur, gezichtTex) {
   const m = MODEL[id] && maakModelFiguur(id);
   if (m) {
-    // Foto in een rondje boven het hoofd (de pijl eronder maakt de 3D-weergave).
     const gezicht = new THREE.Sprite(new THREE.SpriteMaterial({ map: gezichtTex, transparent: true }));
-    gezicht.scale.set(0.46, 0.46, 1);
-    gezicht.position.y = m.kopHoogte + 0.52;
     m.groep.add(gezicht);
     const tik = m.tik;
+    if (m.kopBot) {
+      // De foto ÍS het hoofd: hij volgt het hoofdbot, dus knikt en wiebelt mee met de animatie.
+      const k = KOP[id] ?? { maat: 0.42, omhoog: 0.12, vooruit: 0 };
+      gezicht.scale.set(k.maat, k.maat, 1);
+      m.tik = (t, loopt, dt) => {
+        tik(t, loopt, dt);
+        gezicht.position.set(m.kopPlek.x, m.kopPlek.y + k.omhoog, m.kopPlek.z + k.vooruit);
+        m.kopY.waarde = gezicht.position.y + k.maat / 2;
+      };
+      m.tik(0, false, 0);
+      return { ...m, gezicht, gezichtBoven: false, kopHoogte: m.kopY.waarde };
+    }
+    // Geen hoofdbot gevonden: foto in een rondje boven het figuur.
+    gezicht.scale.set(0.46, 0.46, 1);
+    gezicht.position.y = m.kopHoogte + 0.52;
     m.tik = (t, loopt, dt) => { tik(t, loopt, dt); gezicht.position.y = m.kopHoogte + 0.52 + Math.sin(t * 2.4) * 0.03; };
     return { ...m, gezicht, gezichtBoven: true };
   }
