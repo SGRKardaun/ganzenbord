@@ -5,6 +5,7 @@ import { MODI, MAX_SPELERS, laadBord, tegelOp, nieuweSpeler, startSpel, speelBeu
          gooiDobbelstenen, eindstand, schatDuur } from './regels.js';
 import { $, h, avatar, dobbelsteen, geluid, wacht } from './gedeeld.js';
 import { tekenBord } from './bordtekening.js';
+import { maakEffecten } from './effecten.js';
 
 const app = $('#app');
 
@@ -234,10 +235,12 @@ function naarLobby(zelfdeSpelers) {
 
 // ---------- het speelbord ----------
 let posities = [];   // vak -> [x, y] in viewBox-eenheden
+let fx = null;       // animaties voor speciale tegels
 function bouwBord() {
   const { element, posities: p } = tekenBord(bord, staat.modus);
   posities = p;
   element.append(h('div', { class: 'pionnen' }));
+  fx = maakEffecten(element, id => $(`.pion[data-id="${id}"]`, app));
   return element;
 }
 
@@ -281,6 +284,10 @@ function plaatsPionnen() {
     el.style.setProperty('--schaal', n > 1 ? 0.7 : 1);
     el.classList.toggle('aan-beurt', s.id === aanBeurt && staat.fase === 'spel');
     el.style.zIndex = s.id === aanBeurt ? 5 : 2;
+    if (!bezig || s.id !== animatieSpeler?.id) {
+      el.classList.toggle('opgesloten', s.vast > 0);
+      el.classList.toggle('thee', s.overslaan > 0);
+    }
   }
   laag.querySelectorAll('.pion').forEach(el => { if (!staat.spelers.some(s => s.id === el.dataset.id)) el.remove(); });
 }
@@ -339,12 +346,12 @@ function renderEinde() {
 }
 
 // ---------------------------------------------------------------- een beurt
-async function doeBeurt() {
+async function doeBeurt(geforceerd) {
   if (bezig || staat.fase !== 'spel') return;
   bezig = true;
   geluid.ontgrendel();
   animatieSpeler = staat.spelers[staat.beurt];
-  const ogen = gooiDobbelstenen(MODI[staat.modus].dobbelstenen);
+  const ogen = geforceerd ?? gooiDobbelstenen(MODI[staat.modus].dobbelstenen);
   const posVoor = Object.fromEntries(staat.spelers.map(s => [s.id, s.pos]));
   const gebeurtenissen = speelBeurt(staat, bord, ogen);
   bewaar();
@@ -366,6 +373,8 @@ const naamVan = id => staat.spelers.find(s => s.id === id)?.naam ?? '';
 function logRegel(tekst) { staat.log.unshift(tekst); staat.log.length = Math.min(staat.log.length, 12); bewaar(); }
 
 async function speelAf(lijst) {
+  let stijl = null;   // hoe de volgende beweging eruitziet (race, vlieg, terug…)
+  const zet = (id, vak) => { weergave[id] = vak; plaatsPionnen(); };
   for (const e of lijst) {
     switch (e.t) {
       case 'worp': {
@@ -384,37 +393,33 @@ async function speelAf(lijst) {
         break;
       }
       case 'loop':
-        for (const vak of e.pad) {
-          weergave[e.speler] = vak;
-          plaatsPionnen();
-          hop(e.speler);
-          geluid.stap();
-          await wacht(280);
-        }
-        await wacht(150);
+        await fx.loop(e.speler, e.pad, stijl, vak => zet(e.speler, vak));
+        stijl = null;
         break;
       case 'spring':
-        weergave[e.speler] = e.naar;
-        vlieg(e.speler);
-        plaatsPionnen();
-        await wacht(e.klein ? 400 : 900);
+        await fx.spring(e.speler, () => zet(e.speler, e.naar), e.klein ? 'klein' : stijl ?? 'vlucht');
+        stijl = null;
         break;
       case 'ruil':
-        weergave[e.a] = e.posA; weergave[e.b] = e.posB;
-        vlieg(e.a); vlieg(e.b);
-        plaatsPionnen();
-        await wacht(1000);
+        await fx.ruil(e.a, e.b, () => { weergave[e.a] = e.posA; weergave[e.b] = e.posB; plaatsPionnen(); });
+        stijl = null;
         break;
       case 'effect':
-        e.slecht ? geluid.oei() : geluid.toverij();
         logRegel(e.tekst);
         lichtOp(weergave[e.speler]);
-        await toonBanner(e.emoji, e.naam, e.tekst, 2300, '', e.afbeelding);
+        toonBanner(e.emoji, e.naam, e.tekst, 2800, '', e.afbeelding);
+        stijl = stijlVoor(e);
+        await wacht(450);
+        await fx.landing(e);
+        await wacht(['herberg', 'vast', 'nogmaals'].includes(e.type) ? 1700 : 350);
         break;
       case 'kaart':
-        geluid.toverij();
         logRegel(e.tekst);
-        await toonBanner(e.emoji, 'Toverkaart', e.tekst, 2800, 'kaart-banner', e.afbeelding);
+        geluid.toverij();
+        toonBanner(e.emoji, 'Toverkaart', e.tekst, 3000, 'kaart-banner', e.afbeelding);
+        fx.regen('✨', fx.pos(e.speler), 8);
+        stijl = 'magie';
+        await wacht(2000);
         break;
       case 'melding':
         logRegel(e.tekst);
@@ -427,22 +432,21 @@ async function speelAf(lijst) {
       case 'winst':
         geluid.fanfare();
         logRegel(e.tekst);
-        await toonBanner('🏰', 'Gewonnen!', e.tekst, 2200);
+        fx.regen('🎆', fx.pos(e.speler), 12, 'spat', 12);
+        await toonBanner('🏰', 'Gewonnen!', e.tekst, 2400, 'groot-banner');
         break;
     }
   }
 }
 
-function hop(id) {
-  const el = $(`.pion[data-id="${id}"] .pion-binnen`, app);
-  if (!el) return;
-  el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop');
-}
-function vlieg(id) {
-  const el = $(`.pion[data-id="${id}"]`, app);
-  if (!el) return;
-  el.classList.add('vlieg');
-  setTimeout(() => el.classList.remove('vlieg'), 1000);
+function stijlVoor(e) {
+  switch (e.type) {
+    case 'gans': return 'vlieg';
+    case 'vooruit': return 'race';
+    case 'terug': return 'terug';
+    case 'spring': return e.dood ? 'dood' : (e.naar ?? 99) < (e.vak ?? 0) ? 'doolhof' : 'tapijt';
+    default: return null;
+  }
 }
 
 function lichtOp(vak) {
@@ -451,8 +455,12 @@ function lichtOp(vak) {
   el.classList.remove('licht-op'); void el.getBBox(); el.classList.add('licht-op');
 }
 
+let bannerNr = 0;
 async function toonBanner(emoji, titel, tekst, duur, extraKlasse = '', afbeelding = null) {
+  const nr = ++bannerNr;
   const b = $('#banner');
+  b.hidden = true;
+  void b.offsetWidth;
   b.className = 'banner ' + extraKlasse;
   const beeld = h('div', { class: 'banner-emoji' }, emoji);
   if (afbeelding) {
@@ -462,7 +470,7 @@ async function toonBanner(emoji, titel, tekst, duur, extraKlasse = '', afbeeldin
   b.replaceChildren(beeld, titel && h('h2', {}, titel), h('p', {}, tekst));
   b.hidden = false;
   await wacht(duur);
-  b.hidden = true;
+  if (nr === bannerNr) b.hidden = true;
 }
 
 async function slaResultaatOp() {
@@ -493,5 +501,11 @@ document.addEventListener('keydown', e => {
 if (staat.fase !== 'lobby') staat.spelers.forEach(s => (weergave[s.id] = s.pos));
 if (staat.fase === 'spel') delete staat.opgeslagen;
 if (staat.fase === 'einde' && !staat.opgeslagen) setTimeout(slaResultaatOp, 1000);
+
+// Testhulp (alleen in de lokale testmodus): gzTest.zet(speler, vak) en gzTest.gooi([3]).
+if (backend.soort === 'lokaal') window.gzTest = {
+  zet(i, vak) { staat.spelers[i].pos = vak; weergave[staat.spelers[i].id] = vak; staat.beurt = i; bewaar(); render(); },
+  gooi: ogen => doeBeurt(ogen),
+};
 
 opstarten();

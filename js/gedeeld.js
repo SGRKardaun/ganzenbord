@@ -60,7 +60,27 @@ export const geluid = {
   oei() { if (this.aan) [392, 330, 262].forEach((f, i) => toon(f, 0.22, 'sawtooth', 0.06, i * 0.15)); },
   fanfare() { if (this.aan) [523, 659, 784, 1047, 784, 1047].forEach((f, i) => toon(f, 0.25, 'triangle', 0.14, i * 0.14)); },
   plop() { if (this.aan) toon(520, 0.1, 'sine', 0.12); },
+  vroem() { if (this.aan) { glij(90, 420, 1.1, 'sawtooth', 0.09); glij(180, 840, 1.1, 'square', 0.03); } },
+  tiktak() { if (this.aan) for (let i = 0; i < 6; i++) toon(i % 2 ? 1500 : 1100, 0.04, 'square', 0.06, i * 0.22); },
+  hap() { if (this.aan) { glij(300, 80, 0.15, 'sawtooth', 0.12); toon(70, 0.12, 'square', 0.1, 0.12); } },
+  woesj() { if (this.aan) glij(300, 1200, 0.6, 'sine', 0.08); },
+  bubbels() { if (this.aan) for (let i = 0; i < 7; i++) glij(300 + Math.random() * 400, 900 + Math.random() * 500, 0.08, 'sine', 0.07, i * 0.09); },
+  poef() { if (this.aan) { glij(500, 60, 0.5, 'triangle', 0.14); } },
+  zap() { if (this.aan) for (let i = 0; i < 4; i++) glij(1800, 200, 0.09, 'sawtooth', 0.06, i * 0.07); },
+  duizelig() { if (this.aan) for (let i = 0; i < 4; i++) glij(500, 900, 0.18, 'sine', 0.06, i * 0.18); },
 };
+function glij(van, naar, duur, type = 'sine', vol = 0.1, wacht = 0) {
+  ctx ??= new (window.AudioContext || window.webkitAudioContext)();
+  const t = ctx.currentTime + wacht;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(van, t);
+  o.frequency.exponentialRampToValueAtTime(naar, t + duur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + duur);
+  o.connect(g).connect(ctx.destination);
+  o.start(t); o.stop(t + duur + 0.02);
+}
 
 export const wacht = ms => new Promise(r => setTimeout(r, ms));
 

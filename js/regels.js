@@ -108,6 +108,7 @@ export function speelBeurt(staat, bord, ogen) {
 
   const zegt = (tegel, extra = {}) =>
     ev.push({ t: 'effect', speler: speler.id, emoji: tegel.emoji, naam: tegel.naam, afbeelding: tegel.afbeelding,
+              vak: speler.pos, dood: !!tegel.dood, naar: tegel.naar,
               type: tegel.type, slecht: ['terug', 'herberg', 'vast'].includes(tegel.type) || !!tegel.dood || (tegel.naar ?? 99) < speler.pos,
               tekst: vul(tegel.tekst ?? '', { worp, naam: speler.naam, ...tegel, ...extra }) });
 
