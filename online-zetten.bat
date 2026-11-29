@@ -17,6 +17,10 @@ echo.
 rem Zorg dat het juiste GitHub-account actief is.
 gh auth switch --hostname github.com --user SGRKardaun >nul 2>&1
 
+echo  Plaatjes koppelen...
+node tools\plaatjes-koppelen.js
+echo.
+
 %GIT% add -A
 %GIT% diff --cached --quiet
 if %errorlevel%==0 (
