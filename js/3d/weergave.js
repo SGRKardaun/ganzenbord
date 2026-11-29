@@ -2,10 +2,15 @@
 // (fx, cam, plaatsPionnen, pasAan), zodat bord.js niet hoeft te weten welke versie draait.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { tegelOp } from '../regels.js';
 import { geluid, wacht } from '../gedeeld.js';
 import { maakLucht, maakLandschap, maakKasteel, maakStartBord } from './wereld.js';
 import { maakRoute } from './route.js';
+import { laadModellen } from './modellen.js';
 import { laadPlaatje, tegelTextuur, emojiTextuur, kaartjeTextuur, avatarTextuur, vlekTextuur } from './texturen.js';
 
 const KLEUR = {
@@ -43,7 +48,15 @@ export function maak3D({ bord, modus, profielVan }) {
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog('#3a2272', 30, 95);
-  const camera = new THREE.PerspectiveCamera(45, 1.6, 0.1, 200);
+  const camera = new THREE.PerspectiveCamera(45, 1.6, 0.1, 260);
+  if (/lokaal/.test(location.search)) window.__gz3d = { scene, camera, THREE };   // alleen voor testen
+
+  // Nabewerking: zachte gloed (bloom) op alles wat licht geeft.
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(800, 500), 0.55, 0.6, 0.82);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
 
   scene.add(new THREE.HemisphereLight('#a9a3ff', '#1b2f4a', 1.1));
   const maanlicht = new THREE.DirectionalLight('#dfe4ff', 1.6);
@@ -63,7 +76,8 @@ export function maak3D({ bord, modus, profielVan }) {
   const tegelHoogte = vak => plek[vak].y - 0.17;
 
   maakLucht(scene);
-  const natuur = maakLandschap(scene, route);
+  const modellenKlaar = laadModellen();
+  const natuur = maakLandschap(scene, route, modellenKlaar);
   const kasteelPlek = route.kasteel.clone();
   kasteelPlek.y = route.basis(kasteelPlek.x, kasteelPlek.z) - 0.1;
   const kasteel = maakKasteel(scene, kasteelPlek, plek[bord.eind]);
@@ -527,6 +541,8 @@ export function maak3D({ bord, modus, profielVan }) {
     element.style.width = w + 'px';
     element.style.height = h + 'px';
     renderer.setSize(w, h, false);
+    composer.setSize(w, h);
+    bloom.resolution.set(w / 2, h / 2);
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     camera.aspect = w / h;
@@ -609,7 +625,7 @@ export function maak3D({ bord, modus, profielVan }) {
     if (cam.rol) camera.rotateZ(cam.rol);
     if (Math.abs(camera.fov - cam.fov) > 0.01) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
 
-    renderer.render(scene, camera);
+    composer.render(dt);
   }
 
   requestAnimationFrame(() => { pasAan(); tik(); });

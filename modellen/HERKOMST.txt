@@ -1,0 +1,8 @@
+3D-modellen in deze map (allemaal CC0 / publiek domein, naamsvermelding niet verplicht):
+
+- Stylized Nature MegaKit  – Quaternius (quaternius.com)  – bomen, struiken, bloemen, gras, rotsen, zwammen
+- Fantasy Props MegaKit    – Quaternius (quaternius.com)  – marktkraam, tafel, bank, ketel, fakkel, vaandel, kratten
+- Pirate Kit               – Kenney (kenney.nl)           – piratenschip, palmen, ton, kist, krat, zandrotsen
+- Nature Kit               – Kenney (kenney.nl)           – kampvuur, waterlelies, houtstapel, hek, cactussen, pompoen, bordje, zuil
+
+Gedownload via opengameart.org en omgezet met tools/modellen.js (texturen 512 px webp, gecomprimeerde geometrie).

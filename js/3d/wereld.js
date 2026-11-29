@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { bordjeTextuur, vlekTextuur, emojiTextuur } from './texturen.js';
 import { GEBIEDEN, gebiedVan, WATER } from './route.js';
+import { model } from './modellen.js';
 
 function rng(zaad) { return () => ((zaad = (zaad * 16807) % 2147483647) / 2147483647); }
 
@@ -191,7 +192,7 @@ function grot() {
 }
 
 // ---------- landschap ----------
-export function maakLandschap(scene, route) {
+export function maakLandschap(scene, route, modellenKlaar = Promise.resolve()) {
   const r = rng(7);
   const bewegend = [];   // functies die elke frame iets doen: f(t, dt)
   const { plek, richting, terrein, dichtsbij, kasteel, MEREN } = route;
@@ -279,107 +280,58 @@ export function maakLandschap(scene, route) {
   // Hulpjes om dingen vlak naast het pad te zetten
   const plekVrij = (x, z, marge = 1.35) => dichtsbij(x, z).d > marge && Math.hypot(x - kasteel.x, z - kasteel.z) > 3;
   const opLand = (x, z) => terrein(x, z) > WATER + 0.12;
-  const zet = (obj, x, z, y) => { obj.position.set(x, y ?? terrein(x, z), z); scene.add(obj); return obj; };
-  function plekkenBij(gebied, aantalPlekken, { min = 1.8, max = 4.2, land = true, marge = 1.35 } = {}) {
+  const zet = (obj, x, z, y) => { if (!obj) return null; obj.position.set(x, y ?? terrein(x, z), z); scene.add(obj); return obj; };
+  const bezet = [];
+  function plekkenBij(gebied, aantalPlekken, { min = 1.8, max = 4.2, land = true, marge = 1.35, ruimte = 1.1 } = {}) {
     const uit = [];
-    for (let poging = 0; poging < 400 && uit.length < aantalPlekken; poging++) {
+    for (let poging = 0; poging < 500 && uit.length < aantalPlekken; poging++) {
       const vak = gebied.van + Math.floor(r() * (gebied.tot - gebied.van + 1));
       const p = plek[Math.min(vak, aantal)], d = richting[Math.min(vak, aantal)];
       const kant = r() < 0.5 ? -1 : 1, afstand = min + r() * (max - min);
       const x = p.x - d.z * kant * afstand + (r() - 0.5), z = p.z + d.x * kant * afstand + (r() - 0.5);
       if (!plekVrij(x, z, marge)) continue;
       if (land && !opLand(x, z)) continue;
-      if (uit.some(([ux, uz]) => Math.hypot(ux - x, uz - z) < 1.1)) continue;
+      if (bezet.some(([ux, uz, ur]) => Math.hypot(ux - x, uz - z) < Math.max(ruimte, ur))) continue;
       uit.push([x, z, Math.atan2(p.x - x, p.z - z)]);
+      bezet.push([x, z, ruimte]);
     }
     return uit;
   }
   const gebied = id => GEBIEDEN.find(g => g.id === id);
   const rookBronnen = [];
+  const kies = lijst => lijst[Math.floor(r() * lijst.length)];
+  /** Model als het geladen is, anders de eigen vorm. */
+  const M = (naam, hoogte, reserve) => model(naam, hoogte) ?? (reserve ? reserve() : null);
+  const draai = o => { if (o) o.rotation.y = r() * Math.PI * 2; return o; };
 
-  // ----- Dorp -----
-  for (const [x, z, kijk] of plekkenBij(gebied('dorp'), 4, { min: 2, max: 3.6 })) {
+  // Procedurele elementen die altijd staan (geen model voor beschikbaar)
+  for (const [x, z, kijk] of plekkenBij(gebied('dorp'), 4, { min: 2.2, max: 3.8, ruimte: 1.8 })) {
     const h = huisje(['#d9534f', '#4a7bd0', '#e0a030', '#8e5bd6'][rookBronnen.length % 4]);
-    h.rotation.y = kijk; zet(h, x, z);
+    h.rotation.y = kijk; h.scale.setScalar(1.15); zet(h, x, z);
     const s = Math.sin(kijk), c = Math.cos(kijk);
-    rookBronnen.push(new THREE.Vector3(x + 0.28 * c - 0.15 * s, terrein(x, z) + 1.35, z - 0.28 * s - 0.15 * c));
+    rookBronnen.push(new THREE.Vector3(x + 0.32 * c - 0.17 * s, terrein(x, z) + 1.55, z - 0.32 * s - 0.17 * c));
   }
-  for (const [x, z, kijk] of plekkenBij(gebied('dorp'), 1, { min: 3.2, max: 4.5 })) {
-    const m = molen(); m.rotation.y = kijk; zet(m, x, z);
+  for (const [x, z, kijk] of plekkenBij(gebied('dorp'), 1, { min: 3.4, max: 4.8, ruimte: 1.8 })) {
+    const m = molen(); m.rotation.y = kijk; m.scale.setScalar(1.2); zet(m, x, z);
     bewegend.push((t, dt) => { m.userData.wieken.rotation.z -= dt * 1.2; });
   }
-  for (const [x, z] of plekkenBij(gebied('dorp'), 10, { min: 1.4, max: 3.5, marge: 1.1 })) {
-    zet(emojiSprite(['🌷', '🌼', '🌸', '🌻'][Math.floor(r() * 4)], 0.35), x, z, terrein(x, z) + 0.2);
-  }
-
-  // ----- Woestijn -----
-  for (const [x, z, kijk] of plekkenBij(gebied('woestijn'), 1, { min: 3.4, max: 4.5 })) { const p = paleis(); p.rotation.y = kijk; zet(p, x, z); }
-  for (const [x, z] of plekkenBij(gebied('woestijn'), 5, { min: 1.6, max: 4 })) { const p = palm(); p.rotation.y = r() * 6; p.scale.setScalar(0.7 + r() * 0.35); zet(p, x, z); }
-  for (const [x, z] of plekkenBij(gebied('woestijn'), 3, { min: 2, max: 4 })) zet(emojiSprite('🌵', 0.6), x, z, terrein(x, z) + 0.3);
-
-  // ----- Wonderland -----
-  for (const [x, z, kijk] of plekkenBij(gebied('wonderland'), 1, { min: 2.2, max: 3.2 })) { const t = theetafel(); t.rotation.y = kijk; zet(t, x, z); }
+  for (const [x, z, kijk] of plekkenBij(gebied('woestijn'), 1, { min: 3.6, max: 4.8, ruimte: 2.6 })) { const p = paleis(); p.rotation.y = kijk; zet(p, x, z); }
+  for (const [x, z, kijk] of plekkenBij(gebied('torenbos'), 1, { min: 3.8, max: 5, ruimte: 2 })) { const t = rapunzelToren(); t.rotation.y = kijk; t.scale.setScalar(0.72); zet(t, x, z); }
   const kleurenPad = ['#e03c5a', '#ff8c42', '#8d5bd6', '#2fb7c6', '#f2c14e'];
-  for (const [x, z] of plekkenBij(gebied('wonderland'), 9, { min: 1.6, max: 4.2 })) {
-    const p = paddenstoel(kleurenPad[Math.floor(r() * kleurenPad.length)], 0.8 + r() * 1.4);
-    p.rotation.y = r() * 6; zet(p, x, z);
+  for (const [x, z] of plekkenBij(gebied('wonderland'), 6, { min: 1.8, max: 4.2, ruimte: 1.4 })) {
+    const p = paddenstoel(kies(kleurenPad), 1 + r() * 1.3); p.rotation.y = r() * 6; zet(p, x, z);
   }
-  {
-    const [cx, cz] = plekkenBij(gebied('wonderland'), 1, { min: 2.5, max: 3.5 })[0] ?? [plek[17].x + 2, plek[17].z];
-    const konijn = emojiSprite('🐇', 0.55); scene.add(konijn);
-    bewegend.push(t => {
-      const a = t * 0.7, x = cx + Math.cos(a) * 1.1, z = cz + Math.sin(a) * 1.1;
-      konijn.position.set(x, terrein(x, z) + 0.3 + Math.abs(Math.sin(t * 6)) * 0.25, z);
-    });
-  }
-
-  // ----- Lagune -----
-  const lagune = MEREN[0];
-  {
-    const schip = piratenschip(); scene.add(schip);
-    const sx = lagune.x - lagune.r * 0.35, sz = lagune.z + lagune.r * 0.3;
-    bewegend.push(t => {
-      schip.position.set(sx + Math.sin(t * 0.15) * 0.8, WATER + 0.05 + Math.sin(t * 1.3) * 0.06, sz);
-      schip.rotation.set(Math.sin(t * 1.1) * 0.05, 0.6 + Math.sin(t * 0.15) * 0.2, Math.sin(t * 0.9) * 0.06);
-    });
-    const kroko = krokodil(); scene.add(kroko);
-    bewegend.push(t => {
-      const a = t * 0.25, x = lagune.x + Math.cos(a) * lagune.r * 0.45, z = lagune.z + Math.sin(a) * lagune.r * 0.3;
-      kroko.position.set(x, WATER + 0.02 + Math.sin(t * 2) * 0.03, z);
-      kroko.rotation.y = -a - Math.PI / 2;
-    });
-  }
-  for (const [x, z] of plekkenBij(gebied('lagune'), 4, { min: 1.8, max: 4.2 })) { const p = palm(); p.rotation.y = r() * 6; p.scale.setScalar(0.75 + r() * 0.3); zet(p, x, z); }
-
-  // ----- Torenbos (met zwevende lantaarns) -----
-  for (const [x, z, kijk] of plekkenBij(gebied('torenbos'), 1, { min: 3.6, max: 5 })) { const t = rapunzelToren(); t.rotation.y = kijk; t.scale.setScalar(0.72); zet(t, x, z); }
-  for (const [x, z] of plekkenBij(gebied('torenbos'), 10, { min: 1.6, max: 4.5 })) zet(boom(['#2a8f62', '#26936a', '#1f7a5a'][Math.floor(r() * 3)], 0.9 + r() * 0.6), x, z);
-  {
-    const centrum = plek[Math.round((gebied('torenbos').van + gebied('torenbos').tot) / 2)];
-    const lantaarnTex = vlekTextuur('rgba(255,170,70,1)');
-    for (let i = 0; i < 26; i++) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: lantaarnTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-      s.scale.set(0.32, 0.4, 1); scene.add(s);
-      const ox = (r() - 0.5) * 12, oz = (r() - 0.5) * 9, snel = 0.25 + r() * 0.25, fase = r() * 20;
-      bewegend.push(t => {
-        const h = ((t * snel + fase) % 10);
-        s.position.set(centrum.x + ox + Math.sin(t * 0.5 + fase) * 0.4, centrum.y + 0.5 + h, centrum.z + oz);
-        s.material.opacity = Math.min(1, h) * Math.min(1, (10 - h) / 2);
-      });
-    }
-  }
-
-  // ----- Doolhof -----
-  for (const [x, z, kijk] of plekkenBij(gebied('doolhof'), 9, { min: 1.5, max: 4.2, marge: 1.25 })) {
+  for (const [x, z, kijk] of plekkenBij(gebied('doolhof'), 8, { min: 1.5, max: 4.2, marge: 1.25, ruimte: 1.3 })) {
     const h = heg(1.2 + r() * 1.6); h.rotation.y = kijk + (r() < 0.5 ? 0 : Math.PI / 2); zet(h, x, z);
     for (let i = 0; i < 3; i++) zet(mesh(new THREE.SphereGeometry(0.08, 8, 6), gloeit('#e02a3a', 0.5)), x + (r() - 0.5) * 0.8, z + (r() - 0.5) * 0.4, terrein(x, z) + 0.82);
   }
-  for (const [x, z] of plekkenBij(gebied('doolhof'), 3, { min: 2, max: 4 })) zet(emojiSprite('❤️', 0.6), x, z, terrein(x, z) + 1.1);
-
-  // ----- Zee (Ursula) -----
-  const zee = MEREN[1];
+  for (const [x, z, kijk] of plekkenBij(gebied('sprookjesbos'), 1, { min: 2.8, max: 4, ruimte: 1.6 })) {
+    const h = huisje('#6b4a8f'); h.rotation.y = kijk; h.scale.setScalar(0.85); zet(h, x, z);
+    rookBronnen.push(new THREE.Vector3(x, terrein(x, z) + 1.25, z));
+  }
+  const zee = MEREN[1], lagune = MEREN[0];
   {
-    const gx = zee.x + zee.r * 0.4, gz = zee.z;
+    const gx = zee.x + zee.r * 0.45, gz = zee.z;
     const g = grot(); g.rotation.y = Math.atan2(plek[50].x - gx, plek[50].z - gz);
     zet(g, gx, gz, WATER - 0.4);
     for (let i = 0; i < 10; i++) {
@@ -398,27 +350,141 @@ export function maakLandschap(scene, route) {
       });
     }
   }
+  // Zwevende lantaarns boven het torenbos (Rapunzel)
+  {
+    const centrum = plek[Math.round((gebied('torenbos').van + gebied('torenbos').tot) / 2)];
+    const lantaarnTex = vlekTextuur('rgba(255,170,70,1)');
+    for (let i = 0; i < 30; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: lantaarnTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      s.scale.set(0.32, 0.4, 1); scene.add(s);
+      const ox = (r() - 0.5) * 12, oz = (r() - 0.5) * 9, snel = 0.25 + r() * 0.25, fase = r() * 20;
+      bewegend.push(t => {
+        const h = ((t * snel + fase) % 10);
+        s.position.set(centrum.x + ox + Math.sin(t * 0.5 + fase) * 0.4, centrum.y + 0.5 + h, centrum.z + oz);
+        s.material.opacity = Math.min(1, h) * Math.min(1, (10 - h) / 2);
+      });
+    }
+  }
 
-  // ----- Sprookjesbos -----
-  for (const [x, z] of plekkenBij(gebied('sprookjesbos'), 9, { min: 1.5, max: 4.5 })) zet(boom('#1d4f3f', 1.2 + r() * 0.6), x, z);
-  for (const [x, z] of plekkenBij(gebied('sprookjesbos'), 6, { min: 1.4, max: 3.5, marge: 1.15 })) {
-    zet(paddenstoel(['#4cf0d8', '#b388ff'][Math.floor(r() * 2)], 0.45, true), x, z);
-  }
-  for (const [x, z] of plekkenBij(gebied('sprookjesbos'), 1, { min: 2, max: 3 })) zet(loofboom('#3f8f4f', true), x, z);
-  for (const [x, z, kijk] of plekkenBij(gebied('sprookjesbos'), 1, { min: 2.8, max: 4 })) {
-    const h = huisje('#6b4a8f'); h.rotation.y = kijk; h.scale.setScalar(0.8); zet(h, x, z);
-    rookBronnen.push(new THREE.Vector3(x, terrein(x, z) + 1.15, z));
-  }
+  // Alles met echte 3D-modellen zodra ze geladen zijn
+  modellenKlaar.then(() => {
+    // ----- Dorp: marktkraam, tonnen, hekjes, bloemen -----
+    for (const [x, z, kijk] of plekkenBij(gebied('dorp'), 2, { min: 2, max: 3, ruimte: 1.4 })) { const k = M('kraam', 1.5); if (k) { k.rotation.y = kijk; zet(k, x, z); } }
+    for (const [x, z] of plekkenBij(gebied('dorp'), 5, { min: 1.4, max: 3.2, marge: 1.1, ruimte: 0.6 })) zet(draai(M(kies(['ton', 'krat', 'appelkrat', 'appelton', 'pompoen', 'houtstapel']), 0.5)), x, z);
+    for (const [x, z, kijk] of plekkenBij(gebied('dorp'), 6, { min: 1.15, max: 1.4, marge: 1.05, ruimte: 0.9 })) { const h = M('hek', 0.45); if (h) { h.rotation.y = kijk + Math.PI / 2; zet(h, x, z); } }
+    for (const [x, z] of plekkenBij(gebied('dorp'), 1, { min: 2.4, max: 3.4, ruimte: 1.2 })) {
+      zet(M('kampvuur', 0.45), x, z);
+      const vuur = new THREE.PointLight('#ff9b42', 6, 4, 1.8); vuur.position.set(x, terrein(x, z) + 0.5, z); scene.add(vuur);
+      const vlam = emojiSprite('🔥', 0.45); zet(vlam, x, z, terrein(x, z) + 0.35);
+      bewegend.push(t => { vuur.intensity = 5 + Math.sin(t * 13) * 1.2 + Math.sin(t * 7) * 0.8; vlam.scale.setScalar(0.42 + Math.sin(t * 11) * 0.05); });
+      for (const [bx, bz, bk] of [[x + 0.8, z, Math.PI / 2], [x - 0.8, z, -Math.PI / 2]]) { const b = M('bank', 0.45); if (b) { b.rotation.y = bk; zet(b, bx, bz); } }
+    }
+    for (const [x, z] of plekkenBij(gebied('dorp'), 8, { min: 1.2, max: 4, marge: 1.05, ruimte: 0.7 })) zet(draai(M(kies(['bloemen1', 'bloemen2', 'struikBloem']), 0.5)), x, z);
 
-  // ----- Bomen verspreid over de rest van de wereld en op de bergen -----
-  for (let i = 0; i < 260; i++) {
-    const x = mx + (r() - 0.5) * W * 0.95, z = mz + (r() - 0.5) * H * 0.95;
-    if (!plekVrij(x, z, 3.2) || !opLand(x, z)) continue;
-    const h = terrein(x, z);
-    const b = h > 2.8 ? boom('#2f6f5f', 0.8 + r() * 0.5)
-      : r() < 0.6 ? boom(['#2a8f62', '#26936a', '#1f7a5a'][i % 3], 0.8 + r() * 0.7) : loofboom(['#4caf6a', '#5fbf6a'][i % 2]);
-    b.rotation.y = r() * 6; zet(b, x, z, h);
-  }
+    // ----- Woestijn -----
+    for (const [x, z] of plekkenBij(gebied('woestijn'), 4, { min: 2.2, max: 4.4, ruimte: 1.6 })) zet(draai(M(kies(['palmKrom', 'palmRecht']), 1.6 + r() * 0.5, palm)), x, z);
+    for (const [x, z] of plekkenBij(gebied('woestijn'), 6, { min: 1.4, max: 4, marge: 1.1, ruimte: 0.8 })) zet(draai(M(kies(['cactus', 'cactusKort']), 0.6 + r() * 0.5)), x, z);
+    for (const [x, z] of plekkenBij(gebied('woestijn'), 4, { min: 1.6, max: 4.2, ruimte: 1 })) zet(draai(M('zandrots', 0.5 + r() * 0.4)), x, z);
+
+    // ----- Wonderland: kromme bomen, theetafel, zwammen, het witte konijn -----
+    for (const [x, z, kijk] of plekkenBij(gebied('wonderland'), 1, { min: 2.2, max: 3.2, ruimte: 1.6 })) {
+      const tafel = M('tafel', 0.65, theetafel); if (tafel) { tafel.rotation.y = kijk; zet(tafel, x, z); }
+      const pot = emojiSprite('🫖', 0.45); zet(pot, x, z, terrein(x, z) + 0.95);
+      for (let i = 0; i < 3; i++) { const k = emojiSprite('☕', 0.26); zet(k, x + Math.cos(i * 2.1) * 0.45, z + Math.sin(i * 2.1) * 0.3, terrein(x, z) + 0.82); }
+      for (const a of [0.4, 2.4, 4.2]) { const s = M('stoel', 0.4); if (s) { s.rotation.y = -a; zet(s, x + Math.cos(a) * 1.0, z + Math.sin(a) * 0.75); } }
+    }
+    for (const [x, z] of plekkenBij(gebied('wonderland'), 5, { min: 2, max: 4.5, ruimte: 1.4 })) zet(draai(M(kies(['krom1', 'krom2']), 2.4 + r() * 0.8)), x, z);
+    for (const [x, z] of plekkenBij(gebied('wonderland'), 7, { min: 1.2, max: 3.5, marge: 1.05, ruimte: 0.6 })) zet(draai(M(kies(['zwam1', 'zwam2', 'bloemen2']), 0.35 + r() * 0.3)), x, z);
+    {
+      const [cx, cz] = plekkenBij(gebied('wonderland'), 1, { min: 2.5, max: 3.5 })[0] ?? [plek[17].x + 2, plek[17].z];
+      const konijn = emojiSprite('🐇', 0.55); scene.add(konijn);
+      bewegend.push(t => {
+        const a = t * 0.7, x = cx + Math.cos(a) * 1.1, z = cz + Math.sin(a) * 1.1;
+        konijn.position.set(x, terrein(x, z) + 0.3 + Math.abs(Math.sin(t * 6)) * 0.25, z);
+      });
+    }
+
+    // ----- Lagune: piratenschip, palmen, waterlelies, schatkist -----
+    {
+      const schip = M('schip', 2.6, piratenschip); scene.add(schip);
+      const sx = lagune.x - lagune.r * 0.35, sz = lagune.z + lagune.r * 0.35;
+      bewegend.push(t => {
+        schip.position.set(sx + Math.sin(t * 0.15) * 0.6, WATER - 0.25 + Math.sin(t * 1.3) * 0.06, sz);
+        schip.rotation.set(Math.sin(t * 1.1) * 0.04, 0.6 + Math.sin(t * 0.15) * 0.2, Math.sin(t * 0.9) * 0.05);
+      });
+      const kroko = krokodil(); scene.add(kroko);
+      bewegend.push(t => {
+        const a = t * 0.25, x = lagune.x + Math.cos(a) * lagune.r * 0.45, z = lagune.z + Math.sin(a) * lagune.r * 0.3;
+        kroko.position.set(x, WATER + 0.02 + Math.sin(t * 2) * 0.03, z);
+        kroko.rotation.y = -a - Math.PI / 2;
+      });
+      for (let i = 0; i < 12; i++) {
+        const a = r() * Math.PI * 2, d = lagune.r * (0.3 + r() * 0.45);
+        const x = lagune.x + Math.cos(a) * d, z = lagune.z + Math.sin(a) * d;
+        if (terrein(x, z) < WATER - 0.05 && dichtsbij(x, z).d > 0.9) zet(draai(M(kies(['lelie', 'lelieKlein']), 0.06)), x, z, WATER + 0.01);
+      }
+    }
+    for (const [x, z] of plekkenBij(gebied('lagune'), 3, { min: 2.2, max: 4.4, ruimte: 1.6 })) zet(draai(M(kies(['palmKrom', 'palmRecht']), 1.6 + r() * 0.5, palm)), x, z);
+    for (const [x, z] of plekkenBij(gebied('lagune'), 3, { min: 1.4, max: 3, marge: 1.1, ruimte: 0.7 })) zet(draai(M(kies(['kist', 'ton', 'zandrots']), 0.45)), x, z);
+
+    // ----- Torenbos -----
+    for (const [x, z] of plekkenBij(gebied('torenbos'), 12, { min: 1.6, max: 4.8, ruimte: 1.2 })) zet(draai(M(kies(['den1', 'den2', 'boom1', 'boom3']), 2.4 + r() * 1.2, () => boom())), x, z);
+    for (const [x, z] of plekkenBij(gebied('torenbos'), 8, { min: 1.2, max: 3.5, marge: 1.05, ruimte: 0.6 })) zet(draai(M(kies(['varen', 'bloemen1', 'struik']), 0.45 + r() * 0.2)), x, z);
+
+    // ----- Doolhof -----
+    for (const [x, z] of plekkenBij(gebied('doolhof'), 6, { min: 1.3, max: 4, marge: 1.1, ruimte: 0.8 })) zet(draai(M(kies(['struikBloem', 'bloemen2', 'struik']), 0.6)), x, z);
+    for (const [x, z, kijk] of plekkenBij(gebied('doolhof'), 2, { min: 1.8, max: 3, ruimte: 1 })) { const v = M('vaandel', 1.6); if (v) { v.rotation.y = kijk; zet(v, x, z); } }
+    for (const [x, z] of plekkenBij(gebied('doolhof'), 2, { min: 2, max: 4 })) zet(M('zuil', 1.2), x, z);
+
+    // ----- Zee: Ursula's ketel, rotsen -----
+    {
+      const kx = zee.x + zee.r * 0.45 + 1.4, kz = zee.z + 0.9;
+      if (terrein(kx, kz) > WATER - 0.6) {
+        const ketel = M('ketel', 0.7); zet(ketel, kx, kz, Math.max(terrein(kx, kz), WATER - 0.1));
+        const damp = new THREE.PointLight('#5dff8f', 5, 3, 2); damp.position.set(kx, WATER + 0.9, kz); scene.add(damp);
+        for (let i = 0; i < 5; i++) {
+          const s = emojiSprite('🫧', 0.22); scene.add(s);
+          bewegend.push(t => { const h = (t * 0.5 + i * 0.4) % 2; s.position.set(kx + Math.sin(t + i) * 0.15, WATER + 0.6 + h, kz); s.material.opacity = 1 - h / 2; });
+        }
+        bewegend.push(t => { damp.intensity = 4 + Math.sin(t * 3) * 1.5; });
+      }
+    }
+    for (const [x, z] of plekkenBij(gebied('zee'), 6, { min: 1.4, max: 4, ruimte: 1 })) zet(draai(M(kies(['rots1', 'rots2', 'rots3', 'zandrots']), 0.5 + r() * 0.6)), x, z);
+    for (const [x, z] of plekkenBij(gebied('zee'), 2, { min: 2.2, max: 4.2, ruimte: 1.6 })) zet(draai(M(kies(['palmKrom', 'palmRecht']), 1.7, palm)), x, z);
+
+    // ----- Sprookjesbos -----
+    for (const [x, z] of plekkenBij(gebied('sprookjesbos'), 10, { min: 1.5, max: 4.6, ruimte: 1.1 })) zet(draai(M(kies(['dood1', 'dood2', 'krom1', 'den2', 'den1']), 2.4 + r() * 1.2, () => boom('#1d4f3f', 1.3))), x, z);
+    for (const [x, z] of plekkenBij(gebied('sprookjesbos'), 6, { min: 1.2, max: 3.5, marge: 1.05, ruimte: 0.6 })) {
+      const glim = r() < 0.5;
+      zet(glim ? paddenstoel(kies(['#4cf0d8', '#b388ff']), 0.45, true) : draai(M(kies(['zwam1', 'zwam2']), 0.4)), x, z);
+    }
+    for (const [x, z] of plekkenBij(gebied('sprookjesbos'), 1, { min: 2, max: 3, ruimte: 1.2 })) zet(loofboom('#3f8f4f', true), x, z);
+    for (const [x, z] of plekkenBij(gebied('sprookjesbos'), 3, { min: 1.3, max: 2.2, marge: 1.1, ruimte: 1.5 })) {
+      zet(M('fakkel', 1.1), x, z);
+      const l = new THREE.PointLight('#ffb15a', 3, 3, 2); l.position.set(x, terrein(x, z) + 1.15, z); scene.add(l);
+      bewegend.push(t => { l.intensity = 2.6 + Math.sin(t * 15 + x) * 0.5; });
+    }
+
+    // ----- Kasteelberg: rotsen, dennen, vaandels langs de klim -----
+    for (const [x, z] of plekkenBij(gebied('kasteelberg'), 8, { min: 1.5, max: 4.5, ruimte: 1 })) { const n = kies(['rots1', 'rots2', 'rots3', 'den1']); zet(draai(M(n, n === 'den1' ? 1.8 + r() : 0.4 + r() * 0.5)), x, z); }
+    for (const [x, z, kijk] of plekkenBij(gebied('kasteelberg'), 3, { min: 1.2, max: 1.6, marge: 1.05, ruimte: 1.2 })) { const v = M('vaandel', 1.4); if (v) { v.rotation.y = kijk; zet(v, x, z); } }
+
+    // ----- De rest van de wereld: bossen, struiken, gras en rotsen -----
+    for (let i = 0; i < 420; i++) {
+      const x = mx + (r() - 0.5) * W * 0.96, z = mz + (r() - 0.5) * H * 0.96;
+      if (!opLand(x, z)) continue;
+      const d = dichtsbij(x, z).d;
+      if (d < 1.2 || Math.hypot(x - kasteel.x, z - kasteel.z) < 3) continue;
+      if (bezet.some(([ux, uz, ur]) => Math.hypot(ux - x, uz - z) < ur)) continue;
+      const h = terrein(x, z);
+      let o;
+      if (d < 3) o = M(kies(['gras1', 'gras2', 'struik', 'bloemen1', 'plant', 'varen']), 0.35 + r() * 0.3);
+      else if (r() < 0.12) o = M(kies(['rots1', 'rots2', 'rots3']), 0.5 + r() * 0.7);
+      else if (h > 2.6) o = M(kies(['den1', 'den2']), 1.8 + r() * 1.6, () => boom('#2f6f5f'));
+      else o = M(kies(['boom1', 'boom2', 'boom3', 'den1', 'den2', 'struik']), 2 + r() * 1.6, () => boom());
+      zet(draai(o), x, z, h);
+    }
+  });
 
   // ----- Rook uit de schoorstenen -----
   const rookTex = emojiTextuur('☁️');
@@ -438,12 +504,13 @@ export function maakLandschap(scene, route) {
   for (let i = 0; i < 9; i++) {
     const wolk = new THREE.Group();
     for (let j = 0; j < 5; j++) {
-      const bol = new THREE.Mesh(new THREE.SphereGeometry(0.7 + r() * 0.6, 10, 8), mat('#d9d4ff', { transparent: true, opacity: 0.55, roughness: 1 }));
+      const bol = new THREE.Mesh(new THREE.SphereGeometry(0.7 + r() * 0.6, 10, 8), mat('#8f86c8', { transparent: true, opacity: 0.32, roughness: 1, depthWrite: false }));
       bol.position.set(j * 0.8 - 1.6, r() * 0.4, (r() - 0.5) * 0.8);
       wolk.add(bol);
     }
     scene.add(wolk);
-    const hoogte = 9 + r() * 5, zz = mz + (r() - 0.5) * H, snel = 0.25 + r() * 0.3, start = r() * W;
+    const hoogte = 19 + r() * 6, zz = mz - H * 0.35 + (r() - 0.5) * H * 0.5, snel = 0.25 + r() * 0.3, start = r() * W;
+    wolk.scale.setScalar(1.6 + r());
     bewegend.push(t => { wolk.position.set(mx - W / 2 + ((start + t * snel) % (W + 10)) - 5, hoogte, zz); });
   }
 
